@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    font-family: 'Nunito', 'Noto Sans JP', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer components {
+  .btn-3d {
+    @apply transition-all duration-100 select-none active:translate-y-1;
+  }
+
+  .btn-3d-green {
+    @apply btn-3d bg-[#58CC02] hover:bg-[#61e002] text-white font-extrabold border-b-4 border-[#46A302] active:border-b-0 rounded-2xl;
+  }
+
+  .btn-3d-orange {
+    @apply btn-3d bg-[#FF9600] hover:bg-[#ffa31a] text-white font-extrabold border-b-4 border-[#CC7700] active:border-b-0 rounded-2xl;
+  }
+
+  .btn-3d-teal {
+    @apply btn-3d bg-[#14B8A6] hover:bg-[#1cccb8] text-white font-extrabold border-b-4 border-[#0D9488] active:border-b-0 rounded-2xl;
+  }
+
+  .btn-3d-white {
+    @apply btn-3d bg-white hover:bg-[#FFFDF5] text-[#4b4b4b] font-bold border-2 border-[#E5E7EB] border-b-4 active:border-b-2 rounded-2xl;
+  }
+
+  .btn-3d-yellow {
+    @apply btn-3d bg-[#FFE680] hover:bg-[#ffea94] text-[#5C4033] font-extrabold border-2 border-[#F5C518] border-b-4 active:border-b-2 rounded-2xl;
+  }
+}
+
+/* Gentle custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 140, 100, 0.35);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 140, 100, 0.55);
+}
+
+/* 3D Flashcard flip helpers */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Safe area padding for mobile bottom nav & lesson footers */
+.pb-safe {
+  padding-bottom: max(0.6rem, env(safe-area-inset-bottom));
+}
+
+.pb-lesson-safe {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}

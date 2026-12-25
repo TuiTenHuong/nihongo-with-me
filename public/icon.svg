@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="30" fill="#58CC02"/>
+  <rect x="8" y="8" width="112" height="112" rx="24" fill="#FFFDF5"/>
+  <!-- Little tangerine -->
+  <ellipse cx="64" cy="31" rx="10" ry="8" fill="#FF9600" stroke="#5C4033" stroke-width="3.5"/>
+  <path d="M64 23 C67 17, 74 17, 73 22 C69 24, 65 24, 64 23Z" fill="#58CC02" stroke="#5C4033" stroke-width="2.5"/>
+  <!-- Mochi body -->
+  <path d="M28 84 C26 52, 42 36, 64 36 C86 36, 102 52, 100 84 C99 98, 84 102, 64 102 C44 102, 29 98, 28 84Z" fill="#FFFFFF" stroke="#5C4033" stroke-width="4"/>
+  <!-- Green haori collar -->
+  <path d="M31 82 C36 74, 46 72, 64 78 C82 72, 92 74, 97 82 C95 95, 81 101, 64 101 C47 101, 33 95, 31 82Z" fill="#22C55E" stroke="#5C4033" stroke-width="3.5"/>
+  <path d="M52 76 L64 90 L76 76" fill="#FFE680" stroke="#5C4033" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Cheeks -->
+  <ellipse cx="44" cy="64" rx="6" ry="3.5" fill="#FFADAD" opacity="0.85"/>
+  <ellipse cx="84" cy="64" rx="6" ry="3.5" fill="#FFADAD" opacity="0.85"/>
+  <!-- Happy eyes -->
+  <path d="M46 57 Q51 50 56 57" fill="none" stroke="#5C4033" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M72 57 Q77 50 82 57" fill="none" stroke="#5C4033" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Smile -->
+  <path d="M57 65 Q64 74 71 65 Z" fill="#FF6B6B" stroke="#5C4033" stroke-width="3" stroke-linejoin="round"/>
+</svg>
