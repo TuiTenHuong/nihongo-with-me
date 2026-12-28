@@ -1,7 +1,9 @@
 // Free Web Speech API helper prioritizing natural ja-JP voices
+// Hardened for iOS Safari WebKit GC & autoplay restrictions.
 
 let cachedJaVoice = null;
 let voicesInitialized = false;
+let activeUtterance = null; // keep strong reference so Safari doesn't GC before onend
 
 const PREFERRED_VOICE_KEYWORDS = [
   'Google 日本語',
@@ -16,46 +18,61 @@ const PREFERRED_VOICE_KEYWORDS = [
 
 export function getJapaneseVoice() {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const voices = window.speechSynthesis.getVoices() || [];
-  if (!voices.length) return cachedJaVoice;
+  try {
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return cachedJaVoice;
 
-  const jaVoices = voices.filter(
-    (v) => v.lang && (v.lang.toLowerCase() === 'ja-jp' || v.lang.toLowerCase().startsWith('ja'))
-  );
-  if (!jaVoices.length) return null;
+    const jaVoices = voices.filter(
+      (v) => v.lang && (v.lang.toLowerCase() === 'ja-jp' || v.lang.toLowerCase().startsWith('ja'))
+    );
+    if (!jaVoices.length) return null;
 
-  for (const keyword of PREFERRED_VOICE_KEYWORDS) {
-    const match = jaVoices.find((v) => v.name && v.name.includes(keyword));
-    if (match) {
-      cachedJaVoice = match;
-      return match;
+    for (const keyword of PREFERRED_VOICE_KEYWORDS) {
+      const match = jaVoices.find((v) => v.name && v.name.includes(keyword));
+      if (match) {
+        cachedJaVoice = match;
+        return match;
+      }
     }
-  }
 
-  cachedJaVoice = jaVoices[0];
-  return cachedJaVoice;
+    cachedJaVoice = jaVoices[0];
+    return cachedJaVoice;
+  } catch {
+    return null;
+  }
 }
 
 export function initSpeechVoices() {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || voicesInitialized) return;
   voicesInitialized = true;
   getJapaneseVoice();
-  if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
-    window.speechSynthesis.onvoiceschanged = () => {
-      cachedJaVoice = null;
-      getJapaneseVoice();
-    };
+  try {
+    if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+      window.speechSynthesis.onvoiceschanged = () => {
+        cachedJaVoice = null;
+        getJapaneseVoice();
+      };
+    }
+  } catch {
+    // ignore
   }
 }
 
 export function isSpeechSupported() {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  return (
+    typeof window !== 'undefined' &&
+    'speechSynthesis' in window &&
+    'SpeechSynthesisUtterance' in window
+  );
 }
 
 export function stopSpeaking() {
   if (!isSpeechSupported()) return;
   try {
-    window.speechSynthesis.cancel();
+    activeUtterance = null;
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      window.speechSynthesis.cancel();
+    }
   } catch {
     // ignore
   }
@@ -71,7 +88,11 @@ export function speakJapanese(text, { rate = 1.0, onStart, onEnd, onError } = {}
   initSpeechVoices();
 
   try {
-    window.speechSynthesis.cancel();
+    // Avoid calling cancel() unnecessarily on iOS Safari when idle (prevents speech queue stall)
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      window.speechSynthesis.cancel();
+    }
+
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'ja-JP';
     utterance.rate = rate;
@@ -82,11 +103,21 @@ export function speakJapanese(text, { rate = 1.0, onStart, onEnd, onError } = {}
       utterance.voice = voice;
     }
 
+    activeUtterance = utterance;
+
     utterance.onstart = () => onStart?.();
-    utterance.onend = () => onEnd?.();
+    utterance.onend = () => {
+      if (activeUtterance === utterance) activeUtterance = null;
+      onEnd?.();
+    };
     utterance.onerror = (e) => {
-      // 'interrupted' / 'canceled' happens naturally on rapid replays
-      if (e?.error === 'interrupted' || e?.error === 'canceled') {
+      if (activeUtterance === utterance) activeUtterance = null;
+      // Swallow benign interruptions & browser autoplay blocks silently (no scary toast on iOS)
+      if (
+        e?.error === 'interrupted' ||
+        e?.error === 'canceled' ||
+        e?.error === 'not-allowed'
+      ) {
         onEnd?.();
         return;
       }
@@ -97,6 +128,7 @@ export function speakJapanese(text, { rate = 1.0, onStart, onEnd, onError } = {}
     window.speechSynthesis.speak(utterance);
     return true;
   } catch {
+    activeUtterance = null;
     onEnd?.();
     onError?.('Không thể phát âm trên thiết bị này.');
     return false;

@@ -1,4 +1,5 @@
 // Parallel MediaRecorder + Web Audio AnalyserNode helper for live waveform & self-playback
+// Hardened for both iOS Safari (audio/mp4) and Chrome/Edge (audio/webm;codecs=opus).
 
 export function isMediaRecorderSupported() {
   return (
@@ -10,18 +11,28 @@ export function isMediaRecorderSupported() {
 }
 
 function pickMimeType() {
-  if (typeof window === 'undefined' || typeof window.MediaRecorder === 'undefined') return '';
+  if (
+    typeof window === 'undefined' ||
+    typeof window.MediaRecorder === 'undefined' ||
+    typeof window.MediaRecorder.isTypeSupported !== 'function'
+  ) {
+    return '';
+  }
+
   const candidates = [
     'audio/webm;codecs=opus',
     'audio/webm',
+    'audio/mp4;codecs=mp4a.40.2',
     'audio/mp4',
+    'audio/aac',
     'audio/ogg;codecs=opus'
   ];
+
   for (const type of candidates) {
     try {
       if (window.MediaRecorder.isTypeSupported(type)) return type;
     } catch {
-      // ignore
+      // ignore unsupported query errors on older Safari versions
     }
   }
   return '';
@@ -32,6 +43,7 @@ export function createLiveAudioSession() {
   let audioCtx = null;
   let analyser = null;
   let mediaRecorder = null;
+  let chosenMimeType = '';
   let chunks = [];
   let closed = false;
 
@@ -70,22 +82,35 @@ export function createLiveAudioSession() {
           return { analyser: null, supported: false };
         }
 
-        // Live audio visualizer analyser
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) {
-          audioCtx = new AudioContextClass();
-          const source = audioCtx.createMediaStreamSource(stream);
-          analyser = audioCtx.createAnalyser();
-          analyser.fftSize = 128;
-          analyser.smoothingTimeConstant = 0.75;
-          source.connect(analyser);
+        // Live audio visualizer analyser (wrapped safely so Safari quirks never break recording)
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+            if (audioCtx.state === 'suspended') {
+              audioCtx.resume().catch(() => {});
+            }
+            const source = audioCtx.createMediaStreamSource(stream);
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 128;
+            analyser.smoothingTimeConstant = 0.75;
+            source.connect(analyser);
+          }
+        } catch {
+          analyser = null;
         }
 
-        // Local audio recording for playback comparison
-        const mimeType = pickMimeType();
-        mediaRecorder = mimeType
-          ? new MediaRecorder(stream, { mimeType })
-          : new MediaRecorder(stream);
+        // Local audio recording for playback comparison (auto-detect Safari MP4 vs Chrome WebM)
+        chosenMimeType = pickMimeType();
+        try {
+          mediaRecorder = chosenMimeType
+            ? new MediaRecorder(stream, { mimeType: chosenMimeType })
+            : new MediaRecorder(stream);
+        } catch {
+          // Fallback to browser default if explicit mimeType constructor throws
+          chosenMimeType = '';
+          mediaRecorder = new MediaRecorder(stream);
+        }
 
         chunks = [];
         mediaRecorder.ondataavailable = (event) => {
@@ -111,7 +136,8 @@ export function createLiveAudioSession() {
         }
 
         const recorder = mediaRecorder;
-        const mimeType = recorder.mimeType || 'audio/webm';
+        // Never force 'audio/webm' on Safari iOS when recorder emits audio/mp4
+        const detectedMime = recorder.mimeType || chosenMimeType || '';
         mediaRecorder = null;
 
         let done = false;
@@ -124,7 +150,10 @@ export function createLiveAudioSession() {
             return;
           }
           try {
-            const blob = new Blob(chunks, { type: mimeType });
+            const blobType = detectedMime || chunks[0]?.type || '';
+            const blob = blobType
+              ? new Blob(chunks, { type: blobType })
+              : new Blob(chunks);
             const url = URL.createObjectURL(blob);
             resolve({ blob, url });
           } catch {
@@ -136,13 +165,21 @@ export function createLiveAudioSession() {
         recorder.onerror = finish;
 
         try {
+          if (recorder.state === 'recording' && typeof recorder.requestData === 'function') {
+            recorder.requestData();
+          }
+        } catch {
+          // ignore
+        }
+
+        try {
           recorder.stop();
         } catch {
           finish();
         }
 
-        // Safety fallback in case browser skips onstop
-        setTimeout(finish, 400);
+        // Safety fallback in case mobile browser skips onstop
+        setTimeout(finish, 450);
       });
     },
 

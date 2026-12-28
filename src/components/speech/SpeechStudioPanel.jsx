@@ -234,6 +234,8 @@ export default function SpeechStudioPanel({
     }
     stopSpeaking();
     const audio = new Audio(recordedUrl);
+    audio.playsInline = true;
+    audio.preload = 'auto';
     selfAudioRef.current = audio;
     audio.onplay = () => setIsPlayingSelf(true);
     audio.onended = () => {
@@ -243,10 +245,12 @@ export default function SpeechStudioPanel({
     audio.onerror = () => {
       setIsPlayingSelf(false);
       selfAudioRef.current = null;
+      setMicError('Không phát lại được bản ghi âm trên trình duyệt này. Bạn thử thu lại nhé!');
     };
     audio.play().catch(() => {
       setIsPlayingSelf(false);
       selfAudioRef.current = null;
+      setMicError('Trình duyệt đang chặn tự phát âm thanh. Hãy bấm lại nút "Nghe lại giọng mình" nhé!');
     });
   };
 

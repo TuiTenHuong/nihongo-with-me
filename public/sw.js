@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mochigo-cache-v2';
+const CACHE_NAME = 'mochigo-cache-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -28,10 +28,34 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
+
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/@vite') || url.pathname.startsWith('/src/')) return;
 
+  const isHtmlNav =
+    request.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname.endsWith('.html') ||
+    url.pathname === '/manifest.json';
+
+  if (isHtmlNav) {
+    // Always hit network fresh for HTML/manifest so Cloudflare deploys take effect immediately
+    event.respondWith(
+      fetch(new Request(request, { cache: 'no-cache' }))
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match('/index.html')))
+    );
+    return;
+  }
+
+  // Hashed assets & mascot sprites: network-first with offline cache fallback
   event.respondWith(
     fetch(request)
       .then((response) => {
@@ -41,6 +65,6 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(request).then((cached) => cached || caches.match('/index.html')))
+      .catch(() => caches.match(request))
   );
 });

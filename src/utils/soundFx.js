@@ -1,40 +1,71 @@
 // Dynamic musical Web Audio API synthesizer for MochiGo (no external MP3 files needed)
+// Hardened for iOS Safari autoplay policy with passive first-gesture unlock.
 
 let audioCtx = null;
+let unlockBound = false;
+
+function bindFirstGestureUnlock() {
+  if (typeof window === 'undefined' || unlockBound) return;
+  unlockBound = true;
+  const unlock = () => {
+    try {
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    } catch {
+      // ignore
+    }
+    window.removeEventListener('pointerdown', unlock, true);
+    window.removeEventListener('touchstart', unlock, true);
+  };
+  window.addEventListener('pointerdown', unlock, { passive: true, capture: true });
+  window.addEventListener('touchstart', unlock, { passive: true, capture: true });
+}
+
+bindFirstGestureUnlock();
 
 function getCtx() {
   if (typeof window === 'undefined') return null;
-  if (!audioCtx) {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return null;
-    audioCtx = new AudioContextClass();
+  try {
+    if (!audioCtx) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+      audioCtx = new AudioContextClass();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+      return null; // fail silently while suspended by autoplay policy
+    }
+    return audioCtx;
+  } catch {
+    return null;
   }
-  if (audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
-  }
-  return audioCtx;
 }
 
 function playTone(freq, startOffset, duration, type = 'triangle', gainPeak = 0.11) {
   const ctx = getCtx();
   if (!ctx) return;
 
-  const now = ctx.currentTime + startOffset;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
+  try {
+    const now = ctx.currentTime + startOffset;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
 
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, now);
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
 
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
-  osc.connect(gain);
-  gain.connect(ctx.destination);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
 
-  osc.start(now);
-  osc.stop(now + duration + 0.02);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  } catch {
+    // ignore Web Audio scheduling errors when tab is backgrounded / blocked
+  }
 }
 
 // Crisp warm marimba click
@@ -55,14 +86,13 @@ const COMBO_NOTES = [
 export function playComboCorrect(combo = 1) {
   const step = Math.max(0, Math.min(COMBO_NOTES.length - 1, Math.floor(combo) - 1));
   const root = COMBO_NOTES[step];
-  const upper = step >= 4 ? 1318.51 : root * 1.25; // E6 shimmer on peak combo, major third below
+  const upper = step >= 4 ? 1318.51 : root * 1.25;
 
   playTone(root, 0, 0.18, 'triangle', 0.12);
   playTone(upper, 0.075, 0.24, 'sine', 0.095);
 
   if (step >= 4) {
-    // Bright harmonic bloom for 5+ combo streak
-    playTone(1567.98, 0.14, 0.34, 'sine', 0.08); // G6
+    playTone(1567.98, 0.14, 0.34, 'sine', 0.08);
   }
 }
 
@@ -70,39 +100,42 @@ export function playCorrect(combo = 1) {
   playComboCorrect(combo);
 }
 
-// Warm, gentle, friendly low double-tone for mistakes (no harsh buzz)
+// Warm, gentle, friendly low double-tone for mistakes
 export function playWrong() {
   playTone(240, 0, 0.14, 'triangle', 0.09);
   playTone(195, 0.1, 0.22, 'sine', 0.085);
-  if (typeof navigator !== 'undefined' && navigator.vibrate) {
-    navigator.vibrate([35, 25, 35]);
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate([35, 25, 35]);
+    }
+  } catch {
+    // ignore (iOS Safari lacks navigator.vibrate)
   }
 }
 
 // Joyful victory arpeggio with soft chord bloom
 export function playComplete() {
-  playTone(523.25, 0, 0.16, 'triangle', 0.11); // C5
-  playTone(659.25, 0.09, 0.16, 'triangle', 0.11); // E5
-  playTone(783.99, 0.18, 0.19, 'triangle', 0.12); // G5
-  playTone(1046.5, 0.29, 0.48, 'triangle', 0.14); // C6
-  // Soft chord bloom
+  playTone(523.25, 0, 0.16, 'triangle', 0.11);
+  playTone(659.25, 0.09, 0.16, 'triangle', 0.11);
+  playTone(783.99, 0.18, 0.19, 'triangle', 0.12);
+  playTone(1046.5, 0.29, 0.48, 'triangle', 0.14);
   playTone(659.25, 0.31, 0.46, 'sine', 0.055);
   playTone(783.99, 0.32, 0.46, 'sine', 0.055);
 }
 
 // Sparkling treasure chest fanfare
 export function playChestOpen() {
-  playTone(783.99, 0, 0.12, 'triangle', 0.1); // G5
-  playTone(987.77, 0.07, 0.13, 'triangle', 0.1); // B5
-  playTone(1174.66, 0.14, 0.15, 'triangle', 0.11); // D6
-  playTone(1567.98, 0.22, 0.42, 'sine', 0.12); // G6
-  playTone(1975.53, 0.28, 0.32, 'sine', 0.055); // B6 sparkle
+  playTone(783.99, 0, 0.12, 'triangle', 0.1);
+  playTone(987.77, 0.07, 0.13, 'triangle', 0.1);
+  playTone(1174.66, 0.14, 0.15, 'triangle', 0.11);
+  playTone(1567.98, 0.22, 0.42, 'sine', 0.12);
+  playTone(1975.53, 0.28, 0.32, 'sine', 0.055);
 }
 
 // Crisp chime when completing a Roleplay Mission
 export function playMissionCheck() {
-  playTone(659.25, 0, 0.11, 'triangle', 0.1); // E5
-  playTone(987.77, 0.075, 0.22, 'sine', 0.11); // B5
+  playTone(659.25, 0, 0.11, 'triangle', 0.1);
+  playTone(987.77, 0.075, 0.22, 'sine', 0.11);
 }
 
 export function playTick() {

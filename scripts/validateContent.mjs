@@ -15,6 +15,7 @@ import { CONVERSATION_MISSIONS } from '../src/data/conversations/missions.js';
 import { CHEAT_SHEET_DATA } from '../src/data/cheatSheetData.js';
 import { TOUR_STEPS } from '../src/data/tourSteps.js';
 import { SRS_LEVELS } from '../src/utils/srs.js';
+import { parseImportedProgress } from '../src/utils/storage.js';
 import { chunkRomajiByParticles } from '../src/utils/particleChunker.js';
 
 const errors = [];
@@ -294,12 +295,99 @@ for (const fname of expectedMascotFiles) {
 }
 const mascotDirFiles = fs.readdirSync(path.resolve(process.cwd(), 'public/mascot'));
 for (const f of mascotDirFiles) {
-  if (/_emotion\.(png|jpg|jpeg|webp)$/i.test(f)) {
-    addError(`Raw emotion sheet should be removed from public/mascot/: ${f}`);
+  if (/(_emotion\.|^genshin chibi\.)/i.test(f)) {
+    addError(`Raw uncut mascot sheet should not stay in public/mascot/: ${f}`);
   }
 }
 
-// 8. Sanity check Particle Chunker requirement
+// 8. Check JSON Export/Import backup round-trip preserves all key fields
+const sampleState = {
+  app: 'MochiGo',
+  version: 1,
+  progress: {
+    displayMode: 'dual',
+    activeCourseId: 'hiragana',
+    activeMascotId: 'hutao',
+    xp: 320,
+    dailyXp: 50,
+    dailyGoal: 50,
+    streak: 7,
+    lastStudyDate: '2026-12-28',
+    nickname: 'Huong',
+    onboardingNicknameSeen: true,
+    seenTours: { learn: true, conversation: true, review: false, kana: false },
+    micWarmupSeen: true,
+    matchBestScore: 140,
+    completedLessons: ['p1-l1', 'p1-l2'],
+    unlockedParts: [1, 2, 3],
+    claimedChests: ['chest-comm-zero-p1-g1'],
+    masteredPhraseIds: ['p1l1-1'],
+    wrongPhraseIds: ['p1l1-2'],
+    srsRecords: { 'p1l1-2': { level: 1, wrongCount: 2, nextReviewAt: 123456 } },
+    customMistakePhrases: { 'sp-test': { id: 'sp-test', romaji: 'Arigatou', ja: 'ありがとう', vi: 'Cảm ơn' } },
+    soundEnabled: false
+  }
+};
+const restored = parseImportedProgress(JSON.stringify(sampleState));
+const mustMatchKeys = [
+  'xp',
+  'streak',
+  'activeMascotId',
+  'nickname',
+  'matchBestScore',
+  'soundEnabled'
+];
+for (const k of mustMatchKeys) {
+  if (restored[k] !== sampleState.progress[k]) {
+    addError(`Backup round-trip mismatch for "${k}": got ${restored[k]}, expected ${sampleState.progress[k]}`);
+  }
+}
+if (!restored.completedLessons.includes('p1-l1') || !restored.wrongPhraseIds.includes('p1l1-2')) {
+  addError('Backup round-trip lost completedLessons or wrongPhraseIds.');
+}
+if (!restored.srsRecords?.['p1l1-2'] || !restored.customMistakePhrases?.['sp-test']) {
+  addError('Backup round-trip lost srsRecords or customMistakePhrases.');
+}
+
+// 9. Scan Romaji particle typos (ha/wa, he/e, wo/o) across lessons, conversations & cheat sheet
+const checkRomajiParticle = (loc, romaji, ja) => {
+  if (!romaji || !ja) return;
+  if (/\bha\b/i.test(romaji) && /は/.test(ja)) {
+    addError(`Romaji particle "ha" (should be "wa") at ${loc}: "${romaji}"`);
+  }
+  if (/\bhe\b/i.test(romaji) && /へ/.test(ja)) {
+    addError(`Romaji particle "he" (should be "e") at ${loc}: "${romaji}"`);
+  }
+  if (/\b(konnichiha|konbanha|watashiha|koreha|soreha|areha|deha)\b/i.test(romaji)) {
+    addError(`Attached Romaji particle typo at ${loc}: "${romaji}"`);
+  }
+};
+for (const l of ALL_LESSONS) {
+  for (const p of l.intro || []) checkRomajiParticle(`${l.id}/${p.id}`, p.romaji, p.ja);
+  for (const ex of l.exercises || []) {
+    if (ex.displayRef) checkRomajiParticle(`${ex.id}/ref`, ex.displayRef.romaji, ex.displayRef.ja);
+    for (const t of ex.tokens || []) checkRomajiParticle(`${ex.id}/${t.id}`, t.romaji, t.ja);
+    for (const o of ex.options || []) checkRomajiParticle(`${ex.id}/${o.id}`, o.romaji, o.ja);
+  }
+}
+for (const c of CONVERSATIONS) {
+  for (const ln of c.lines || []) {
+    if (ln.speaker === 'partner') checkRomajiParticle(`${c.id}/${ln.id}`, ln.romaji, ln.ja);
+    else for (const o of ln.options || []) checkRomajiParticle(`${c.id}/${ln.id}/${o.id}`, o.romaji, o.ja);
+  }
+}
+for (const [tab, arr] of Object.entries(CHEAT_SHEET_DATA)) {
+  for (const it of arr) {
+    if (tab === 'politeness') {
+      checkRomajiParticle(`cs/${it.id}/p`, it.polite.romaji, it.polite.ja);
+      checkRomajiParticle(`cs/${it.id}/c`, it.casual.romaji, it.casual.ja);
+    } else {
+      checkRomajiParticle(`cs/${it.id}`, it.romaji, it.ja);
+    }
+  }
+}
+
+// 10. Sanity check Particle Chunker requirement
 const sampleChunks = chunkRomajiByParticles('Watashi wa mainichi nihongo o benkyou shimasu');
 const expectedChunks = 'Watashi wa / mainichi / nihongo o / benkyou shimasu';
 if (sampleChunks.join(' / ') !== expectedChunks) {
@@ -318,5 +406,6 @@ console.log(`   - Conversations: ${CONVERSATIONS.length} (all with 3 mapped miss
 console.log(`   - Kana: ${hCount} Hiragana + ${kCount} Katakana (${totalKanaExercises} kana exercises)`);
 console.log(`   - Cheat sheet entries: ${cheatCount} across 4 tabs`);
 console.log(`   - SRS levels: ${SRS_LEVELS.length} | Contextual tour steps: ${totalTourSteps} (all <= 120 chars)`);
-console.log(`   - Mascots: ${expectedMascotFiles.length} expression PNGs verified (no raw *_emotion sheets)`);
+console.log(`   - Mascots: ${expectedMascotFiles.length} expression PNGs verified (no raw sheets)`);
+console.log('   - Backup JSON round-trip & Romaji particle checks: PASSED');
 console.log(`   - Particle chunker check: "${sampleChunks.join(' / ')}"`);
