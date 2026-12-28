@@ -16,7 +16,7 @@ import AudioButtons from '../common/AudioButtons.jsx';
 import KanaCanvasPad from '../write/KanaCanvasPad.jsx';
 
 export default function KanaView({ preselect }) {
-  const { progress, toggleSound, openCheatSheet, replayTour, speak, sfx } = useApp();
+  const { progress, activeMascot, openMascotPicker, toggleSound, openCheatSheet, replayTour, speak, sfx } = useApp();
 
   const initialScript =
     preselect?.script ||
@@ -86,6 +86,27 @@ export default function KanaView({ preselect }) {
           </h1>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              sfx.click();
+              openMascotPicker();
+            }}
+            aria-label={`Đổi bạn đồng hành (đang chọn ${activeMascot.name})`}
+            title={`Bạn đồng hành: ${activeMascot.name} — bấm để đổi`}
+            style={{
+              backgroundColor: activeMascot.accentBg,
+              borderColor: activeMascot.accentColor
+            }}
+            className="hidden md:inline-flex w-8 h-8 rounded-full border-2 overflow-hidden items-end justify-center shrink-0 hover:scale-105 active:scale-95 transition-transform shadow-sm"
+          >
+            <img
+              src={activeMascot.image}
+              alt={activeMascot.name}
+              draggable={false}
+              className="w-full h-full object-contain scale-110"
+            />
+          </button>
           <button
             type="button"
             onClick={() => {

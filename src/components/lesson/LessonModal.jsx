@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { X, Volume2, VolumeX, Flame } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import GardenBackground from '../artwork/GardenBackground.jsx';
-import MochiMascot from '../artwork/MochiMascot.jsx';
+import ChibiMascot from '../artwork/ChibiMascot.jsx';
 import DisplayModeToggle from '../common/DisplayModeToggle.jsx';
 import JapaneseText from '../common/JapaneseText.jsx';
 import AudioButtons from '../common/AudioButtons.jsx';
@@ -400,13 +400,17 @@ export default function LessonModal({ lesson, onClose }) {
               {isSpeakingStep ? (
                 <>
                   <div className="flex items-center gap-2 text-xs font-extrabold text-[#57534E]">
-                    <MochiMascot
-                      mood={
+                    <ChibiMascot
+                      state={
                         speakingQuietOk || (speakingScore !== null && speakingScore >= 70)
-                          ? 'cheer'
-                          : 'happy'
+                          ? 'happy'
+                          : 'idle'
                       }
-                      size={44}
+                      size={54}
+                      showBubble={speakingQuietOk || (speakingScore !== null && speakingScore >= 70)}
+                      bubbleAlign="left"
+                      quoteKey={`speak-${speakingScore}-${speakingQuietOk}`}
+                      className="shrink-0"
                     />
                     <span>
                       {speakingQuietOk
@@ -433,26 +437,42 @@ export default function LessonModal({ lesson, onClose }) {
                   {checked ? (
                     (() => {
                       const fb = buildStructuredFeedback(currentStep.data, lesson);
+                      const mascotState = isCorrect
+                        ? combo >= 3
+                          ? 'combo'
+                          : 'happy'
+                        : 'encourage';
                       return (
-                        <AnswerFeedbackBox
-                          isCorrect={isCorrect}
-                          heading={
-                            isCorrect
-                              ? combo >= 3
-                                ? `Combo ${combo}x! Đỉnh quá!`
-                                : 'Chuẩn quá! Tuyệt vời!'
-                              : 'Chưa đúng rồi, xem gợi ý nhé!'
-                          }
-                          why={fb.why}
-                          quickTip={fb.quickTip}
-                          audioText={fb.audioText}
-                          idPrefix={`fb-${currentStep.id}`}
-                        />
+                        <div className="flex items-end gap-2 flex-1 min-w-0">
+                          <div className="hidden sm:flex shrink-0">
+                            <ChibiMascot
+                              state={mascotState}
+                              size={74}
+                              showBubble
+                              bubbleAlign="left"
+                              quoteKey={`${currentStep.id}-${isCorrect}-${combo}`}
+                            />
+                          </div>
+                          <AnswerFeedbackBox
+                            isCorrect={isCorrect}
+                            heading={
+                              isCorrect
+                                ? combo >= 3
+                                  ? `Combo ${combo}x! Đỉnh quá!`
+                                  : 'Chuẩn quá! Tuyệt vời!'
+                                : 'Chưa đúng rồi, xem gợi ý nhé!'
+                            }
+                            why={fb.why}
+                            quickTip={fb.quickTip}
+                            audioText={fb.audioText}
+                            idPrefix={`fb-${currentStep.id}`}
+                          />
+                        </div>
                       );
                     })()
                   ) : (
-                    <div className="hidden sm:flex items-center gap-2 text-xs font-extrabold text-[#9CA3AF]">
-                      <MochiMascot mood="happy" size={44} />
+                    <div className="hidden sm:flex items-center gap-2.5 text-xs font-extrabold text-[#9CA3AF]">
+                      <ChibiMascot state="idle" size={58} bubbleAlign="left" />
                       <span>Chọn đáp án rồi bấm Kiểm tra nhé!</span>
                     </div>
                   )}

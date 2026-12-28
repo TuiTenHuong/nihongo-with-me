@@ -41,7 +41,7 @@ export default function ReviewView({
   onClearInitialMode,
   onContinueLearning
 }) {
-  const { progress, toggleSound, openCheatSheet, replayTour, sfx } = useApp();
+  const { progress, activeMascot, openMascotPicker, toggleSound, openCheatSheet, replayTour, sfx } = useApp();
   const [sessionMode, setSessionMode] = useState(null); // null | 'audio-fc' | 'reflex-5s' | 'match'
   const [sessionPayload, setSessionPayload] = useState({ items: [], isStarter: false });
   const [filter, setFilter] = useState(() =>
@@ -139,6 +139,27 @@ export default function ReviewView({
             </h1>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                openMascotPicker();
+              }}
+              aria-label={`Đổi bạn đồng hành (đang chọn ${activeMascot.name})`}
+              title={`Bạn đồng hành: ${activeMascot.name} — bấm để đổi`}
+              style={{
+                backgroundColor: activeMascot.accentBg,
+                borderColor: activeMascot.accentColor
+              }}
+              className="hidden md:inline-flex w-8 h-8 rounded-full border-2 overflow-hidden items-end justify-center shrink-0 hover:scale-105 active:scale-95 transition-transform shadow-sm"
+            >
+              <img
+                src={activeMascot.image}
+                alt={activeMascot.name}
+                draggable={false}
+                className="w-full h-full object-contain scale-110"
+              />
+            </button>
             <button
               type="button"
               onClick={() => {

@@ -11,6 +11,7 @@ import LessonModal from './components/lesson/LessonModal.jsx';
 import KanaLessonModal from './components/lesson/KanaLessonModal.jsx';
 import CourseModal from './components/modals/CourseModal.jsx';
 import CheatSheetModal from './components/modals/CheatSheetModal.jsx';
+import MascotPickerModal from './components/modals/MascotPickerModal.jsx';
 import NicknameModal from './components/onboarding/NicknameModal.jsx';
 import ContextualTour from './components/onboarding/ContextualTour.jsx';
 import Toast from './components/common/Toast.jsx';
@@ -18,7 +19,13 @@ import { useApp } from './context/AppContext.jsx';
 import { ALL_LESSONS } from './data/index.js';
 
 export default function App() {
-  const { progress, cheatSheetOpen, closeCheatSheet } = useApp();
+  const {
+    progress,
+    cheatSheetOpen,
+    closeCheatSheet,
+    mascotPickerOpen,
+    closeMascotPicker
+  } = useApp();
   const [activeTab, setActiveTab] = useState('learn');
   const [activeLesson, setActiveLesson] = useState(null);
   const [courseModalOpen, setCourseModalOpen] = useState(false);
@@ -126,6 +133,9 @@ export default function App() {
       {/* 30-second Quick Communication Cheat Sheet */}
       <CheatSheetModal isOpen={cheatSheetOpen} onClose={closeCheatSheet} />
 
+      {/* Companion Mascot Switcher Modal (Raiden / Hu Tao / Furina) */}
+      <MascotPickerModal isOpen={mascotPickerOpen} onClose={closeMascotPicker} />
+
       {/* First-visit Nickname Onboarding Modal */}
       <NicknameModal />
 
@@ -143,6 +153,7 @@ export default function App() {
           Boolean(activeLesson) ||
           courseModalOpen ||
           cheatSheetOpen ||
+          mascotPickerOpen ||
           editNicknameOpen
         }
       />

@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import GardenBackground from '../artwork/GardenBackground.jsx';
-import MochiMascot from '../artwork/MochiMascot.jsx';
+import ChibiMascot from '../artwork/ChibiMascot.jsx';
 import KanaMnemonicArt from '../artwork/KanaMnemonicArt.jsx';
 import AudioButtons from '../common/AudioButtons.jsx';
 import AnswerFeedbackBox from './AnswerFeedbackBox.jsx';
@@ -174,9 +174,7 @@ export default function KanaLessonModal({ lesson, onClose, onGoToWrite }) {
           {/* MochiKana Image 1-faithful 3-card intro */}
           {!finished && currentStep?.kind === 'intro' && (
             <div className="w-full max-w-[540px] flex flex-col items-center text-center">
-              <div className="animate-bounce-soft">
-                <MochiMascot mood="happy" size={104} />
-              </div>
+              <ChibiMascot state="idle" size={112} />
 
               <h2 className="text-xl sm:text-2xl font-black text-[#3C3C3C] mt-1">
                 Cùng học {lesson.chars.length} chữ {isKatakana ? 'Katakana' : 'Hiragana'}
@@ -505,27 +503,44 @@ export default function KanaLessonModal({ lesson, onClose, onGoToWrite }) {
               {checked ? (
                 (() => {
                   const fb = buildStructuredFeedback(currentStep.data, lesson);
+                  const mascotState = isCorrect
+                    ? combo >= 3
+                      ? 'combo'
+                      : 'happy'
+                    : 'encourage';
                   return (
-                    <AnswerFeedbackBox
-                      isCorrect={isCorrect}
-                      heading={
-                        isCorrect
-                          ? combo >= 3
-                            ? `Combo ${combo}x! Giỏi quá!`
-                            : 'Chuẩn rồi! Giỏi quá!'
-                          : 'Chưa đúng, nhớ mẹo này nhé:'
-                      }
-                      why={fb.why}
-                      quickTip={fb.quickTip}
-                      audioText={fb.audioText}
-                      idPrefix={`kfb-${currentStep.id}`}
-                    />
+                    <div className="flex items-end gap-2 flex-1 min-w-0">
+                      <div className="hidden sm:flex shrink-0">
+                        <ChibiMascot
+                          state={mascotState}
+                          size={72}
+                          showBubble
+                          bubbleAlign="left"
+                          quoteKey={`${currentStep.id}-${isCorrect}-${combo}`}
+                        />
+                      </div>
+                      <AnswerFeedbackBox
+                        isCorrect={isCorrect}
+                        heading={
+                          isCorrect
+                            ? combo >= 3
+                              ? `Combo ${combo}x! Giỏi quá!`
+                              : 'Chuẩn rồi! Giỏi quá!'
+                            : 'Chưa đúng, nhớ mẹo này nhé:'
+                        }
+                        why={fb.why}
+                        quickTip={fb.quickTip}
+                        audioText={fb.audioText}
+                        idPrefix={`kfb-${currentStep.id}`}
+                      />
+                    </div>
                   );
                 })()
               ) : (
-                <span className="hidden sm:inline text-xs font-extrabold text-[#9CA3AF]">
-                  Chọn đáp án đúng rồi bấm Kiểm tra!
-                </span>
+                <div className="hidden sm:flex items-center gap-2 text-xs font-extrabold text-[#9CA3AF]">
+                  <ChibiMascot state="idle" size={56} bubbleAlign="left" />
+                  <span>Chọn đáp án đúng rồi bấm Kiểm tra!</span>
+                </div>
               )}
 
               <button

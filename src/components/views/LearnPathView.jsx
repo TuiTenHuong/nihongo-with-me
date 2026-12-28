@@ -17,13 +17,14 @@ import {
 import { ALL_PHRASES, COURSES, KANA_COURSES, LESSONS_BY_ID } from '../../data/index.js';
 import { useApp } from '../../context/AppContext.jsx';
 import DisplayModeToggle from '../common/DisplayModeToggle.jsx';
-import MochiMascot from '../artwork/MochiMascot.jsx';
+import ChibiMascot from '../artwork/ChibiMascot.jsx';
 import { PathNodeIcon } from '../artwork/PathIcons.jsx';
 import TreasureChestNode from '../artwork/TreasureChestNode.jsx';
 import PartGuideModal from '../modals/PartGuideModal.jsx';
 import JumpModal from '../modals/JumpModal.jsx';
 import { fireChestConfetti } from '../../utils/confetti.js';
 import { getGoldenTimePhrases } from '../../utils/srs.js';
+import { MASCOTS } from '../../data/mascots.ts';
 
 // Winding S-curve horizontal offsets kept safe for narrow mobile screens (360px+)
 const OFFSETS = [0, 36, 52, 22, -26, -44];
@@ -36,6 +37,8 @@ export default function LearnPathView({
 }) {
   const {
     progress,
+    activeMascot,
+    openMascotPicker,
     claimTreasureChest,
     toggleSound,
     openCheatSheet,
@@ -108,6 +111,27 @@ export default function LearnPathView({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                openMascotPicker();
+              }}
+              aria-label={`Đổi bạn đồng hành (đang chọn ${activeMascot.name})`}
+              title={`Bạn đồng hành: ${activeMascot.name} — bấm để đổi`}
+              style={{
+                backgroundColor: activeMascot.accentBg,
+                borderColor: activeMascot.accentColor
+              }}
+              className="hidden md:inline-flex w-8 h-8 rounded-full border-2 overflow-hidden items-end justify-center shrink-0 hover:scale-105 active:scale-95 transition-transform shadow-sm"
+            >
+              <img
+                src={activeMascot.image}
+                alt={activeMascot.name}
+                draggable={false}
+                className="w-full h-full object-contain scale-110"
+              />
+            </button>
             <button
               type="button"
               data-tour="cheat-sheet-btn"
@@ -351,21 +375,26 @@ export default function LearnPathView({
 
               {/* Winding 3D Circular Lesson Nodes + Treasure Chest after every 3 lessons */}
               <div className="relative w-full max-w-[360px] flex flex-col items-center gap-6 mt-7">
-                {pIdx === 0 && (
-                  <div className="hidden sm:block absolute left-0 top-[92px] animate-float pointer-events-none">
-                    <MochiMascot mood="happy" size={104} />
-                  </div>
-                )}
-                {pIdx === 1 && (
-                  <div className="hidden sm:block absolute right-0 top-[88px] animate-wiggle pointer-events-none">
-                    <MochiMascot mood="cheer" size={98} />
-                  </div>
-                )}
-                {pIdx === 2 && (
-                  <div className="hidden sm:block absolute left-1 top-[74px] pointer-events-none opacity-95">
-                    <MochiMascot mood="surprised" size={90} />
-                  </div>
-                )}
+                {/* Distribute all 3 Genshin Chibi companions alternating across Parts 1–5 */}
+                {(() => {
+                  const stageMascot = MASCOTS[pIdx % MASCOTS.length];
+                  const isLeft = pIdx % 2 === 0;
+                  return (
+                    <div
+                      className={`hidden sm:block absolute ${
+                        isLeft ? '-left-4 lg:-left-8' : '-right-4 lg:-right-8'
+                      } top-[108px] z-10`}
+                    >
+                      <ChibiMascot
+                        mascotId={stageMascot.id}
+                        state="idle"
+                        size={112}
+                        interactive
+                        bubbleAlign={isLeft ? 'left' : 'right'}
+                      />
+                    </div>
+                  );
+                })()}
 
                 {part.lessonIds.map((lid, idx) => {
                   const lesson = LESSONS_BY_ID[lid];

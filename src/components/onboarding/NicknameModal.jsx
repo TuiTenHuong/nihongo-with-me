@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import MochiMascot from '../artwork/MochiMascot.jsx';
+import ChibiMascot from '../artwork/ChibiMascot.jsx';
+import { MASCOTS } from '../../data/mascots.ts';
 import { useApp } from '../../context/AppContext.jsx';
 
 export default function NicknameModal({ isOpen, onClose, allowEdit = false }) {
-  const { progress, setNickname, skipNickname, sfx } = useApp();
+  const { progress, activeMascot, setActiveMascotId, setNickname, skipNickname, sfx } = useApp();
   const [name, setName] = useState(progress.nickname || '');
 
   const visible = isOpen ?? !progress.onboardingNicknameSeen;
@@ -41,17 +42,53 @@ export default function NicknameModal({ isOpen, onClose, allowEdit = false }) {
             aria-label="Đặt biệt danh học tập"
             className="w-full max-w-sm bg-[#FFFDF5] rounded-3xl p-6 shadow-2xl border-2 border-[#FDE68A] text-center space-y-4"
           >
-            <div className="flex justify-center animate-bounce-soft">
-              <MochiMascot mood="happy" size={96} />
+            <div className="flex justify-center pt-1">
+              <ChibiMascot state="happy" size={116} interactive />
             </div>
 
             <div>
               <h2 className="text-xl font-black text-[#5C4033]">
-                {allowEdit ? 'Đổi biệt danh của bạn' : 'Konnichiwa! Mình là Mochi!'}
+                {allowEdit
+                  ? 'Đổi biệt danh của bạn'
+                  : `Konnichiwa! ${activeMascot.shortName} chào bạn!`}
               </h2>
               <p className="text-xs sm:text-sm font-bold text-[#78716C] mt-1 leading-relaxed">
-                Bạn muốn Mochi và các nhân vật hội thoại gọi bạn là gì?
+                Chọn bạn đồng hành và đặt biệt danh để cùng học tiếng Nhật thật vui nhé!
               </p>
+            </div>
+
+            {/* Quick 3-character companion selector */}
+            <div className="flex items-center justify-center gap-2.5">
+              {MASCOTS.map((m) => {
+                const selected = progress.activeMascotId === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      sfx.click();
+                      setActiveMascotId(m.id);
+                    }}
+                    style={{
+                      backgroundColor: selected ? m.accentBg : '#FFFFFF',
+                      borderColor: selected ? m.accentColor : '#E5E7EB'
+                    }}
+                    className={`flex flex-col items-center p-1.5 rounded-2xl border-2 transition-all ${
+                      selected ? 'scale-105 shadow-sm' : 'opacity-80 hover:opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={m.image}
+                      alt={m.name}
+                      draggable={false}
+                      className="w-12 h-12 object-contain"
+                    />
+                    <span className="text-[10px] font-black text-[#3C3C3C]">
+                      {m.shortName}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             <form onSubmit={handleSave} className="space-y-3">

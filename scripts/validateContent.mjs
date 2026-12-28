@@ -1,4 +1,6 @@
 // Automated content integrity validator run before every production build
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   ALL_LESSONS,
   CONVERSATIONS,
@@ -260,7 +262,25 @@ for (const [tab, steps] of Object.entries(TOUR_STEPS)) {
   }
 }
 
-// 7. Sanity check Particle Chunker requirement
+// 7. Verify Mascot config and transparent chibi PNGs exist
+const mascotConfigPath = path.resolve(process.cwd(), 'src/data/mascots.ts');
+if (!fs.existsSync(mascotConfigPath)) {
+  addError('Missing src/data/mascots.ts configuration file.');
+}
+const expectedMascotFiles = ['raiden.png', 'hutao.png', 'furina.png'];
+for (const fname of expectedMascotFiles) {
+  const fpath = path.resolve(process.cwd(), 'public/mascot', fname);
+  if (!fs.existsSync(fpath)) {
+    addError(`Missing generated mascot image: public/mascot/${fname}`);
+  } else {
+    const stat = fs.statSync(fpath);
+    if (stat.size < 10240) {
+      addError(`Mascot image public/mascot/${fname} is unexpectedly small (${stat.size} bytes).`);
+    }
+  }
+}
+
+// 8. Sanity check Particle Chunker requirement
 const sampleChunks = chunkRomajiByParticles('Watashi wa mainichi nihongo o benkyou shimasu');
 const expectedChunks = 'Watashi wa / mainichi / nihongo o / benkyou shimasu';
 if (sampleChunks.join(' / ') !== expectedChunks) {
@@ -279,4 +299,5 @@ console.log(`   - Conversations: ${CONVERSATIONS.length} (all with 3 mapped miss
 console.log(`   - Kana: ${hCount} Hiragana + ${kCount} Katakana (${totalKanaExercises} kana exercises)`);
 console.log(`   - Cheat sheet entries: ${cheatCount} across 4 tabs`);
 console.log(`   - SRS levels: ${SRS_LEVELS.length} | Contextual tour steps: ${totalTourSteps} (all <= 120 chars)`);
+console.log(`   - Mascots: ${expectedMascotFiles.join(', ')} verified`);
 console.log(`   - Particle chunker check: "${sampleChunks.join(' / ')}"`);

@@ -1,11 +1,11 @@
 import React, { useRef } from 'react';
-import { Flame, Zap, BookMarked, Download, Upload, Target, Pencil } from 'lucide-react';
-import MochiMascot from '../artwork/MochiMascot.jsx';
+import { Flame, Zap, BookMarked, Download, Upload, Target, Pencil, Sparkles } from 'lucide-react';
+import ChibiMascot from '../artwork/ChibiMascot.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { COURSES, getCourseStats } from '../../data/index.js';
 
 export default function RightSidebar({ onOpenCourseModal, onEditNickname }) {
-  const { progress, exportData, importData, sfx } = useApp();
+  const { progress, activeMascot, openMascotPicker, exportData, importData, sfx } = useApp();
   const fileInputRef = useRef(null);
 
   const currentCourse = COURSES.find((c) => c.id === progress.activeCourseId) || COURSES[0];
@@ -66,25 +66,43 @@ export default function RightSidebar({ onOpenCourseModal, onEditNickname }) {
         </div>
       </div>
 
-      {/* Mascot + Streak / XP Stats Card */}
-      <div className="relative pt-14">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 z-10 animate-float">
-          <MochiMascot mood="cheer" size={88} />
+      {/* Interactive Chibi Companion + Streak / XP Stats Card */}
+      <div className="relative pt-16">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 z-20">
+          <ChibiMascot state="idle" size={108} interactive bubbleAlign="right" />
         </div>
 
-        <div className="bg-white/95 backdrop-blur rounded-3xl p-3.5 lg:p-5 pt-10 shadow-[0_10px_28px_rgba(45,76,42,0.16)] border border-white">
-          <div className="flex items-center justify-center gap-1.5 mb-3">
-            <span className="text-xs font-black text-[#5C4033] truncate">
-              {progress.nickname ? `Chào ${progress.nickname}!` : 'Học viên MochiGo'}
-            </span>
+        <div className="bg-white/95 backdrop-blur rounded-3xl p-3.5 lg:p-5 pt-12 shadow-[0_10px_28px_rgba(45,76,42,0.16)] border border-white">
+          <div className="flex flex-col items-center gap-1.5 mb-3">
+            <div className="flex items-center justify-center gap-1.5">
+              <span className="text-xs font-black text-[#5C4033] truncate">
+                {progress.nickname ? `Chào ${progress.nickname}!` : 'Học viên MochiGo'}
+              </span>
+              <button
+                type="button"
+                onClick={onEditNickname}
+                aria-label="Đổi biệt danh"
+                title="Đổi biệt danh"
+                className="w-5 h-5 rounded-full bg-[#FFF4B8] hover:bg-[#ffe999] flex items-center justify-center text-[#B45309] shrink-0"
+              >
+                <Pencil className="w-3 h-3" />
+              </button>
+            </div>
             <button
               type="button"
-              onClick={onEditNickname}
-              aria-label="Đổi biệt danh"
-              title="Đổi biệt danh"
-              className="w-5 h-5 rounded-full bg-[#FFF4B8] hover:bg-[#ffe999] flex items-center justify-center text-[#B45309] shrink-0"
+              onClick={() => {
+                sfx.click();
+                openMascotPicker();
+              }}
+              style={{
+                backgroundColor: activeMascot.accentBg,
+                borderColor: activeMascot.accentBorder,
+                color: activeMascot.accentText
+              }}
+              className="inline-flex items-center gap-1 text-[10px] font-black px-2.5 py-0.5 rounded-full border hover:brightness-95 transition-all"
             >
-              <Pencil className="w-3 h-3" />
+              <Sparkles className="w-3 h-3" />
+              {activeMascot.shortName} • Đổi nhân vật
             </button>
           </div>
           <div className="grid grid-cols-2 gap-3">

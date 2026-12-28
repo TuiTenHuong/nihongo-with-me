@@ -16,7 +16,7 @@ const LEVEL_FILTERS = [
 ];
 
 export default function ConversationView() {
-  const { progress, toggleSound, openCheatSheet, replayTour, sfx } = useApp();
+  const { progress, activeMascot, openMascotPicker, toggleSound, openCheatSheet, replayTour, sfx } = useApp();
   const [levelFilter, setLevelFilter] = useState('all');
   const [activeConvId, setActiveConvId] = useState(CONVERSATIONS[0]?.id || 'conv-1');
   const [mode, setMode] = useState('chat'); // 'chat' | 'shadowing'
@@ -48,6 +48,27 @@ export default function ConversationView() {
             </h1>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                openMascotPicker();
+              }}
+              aria-label={`Đổi bạn đồng hành (đang chọn ${activeMascot.name})`}
+              title={`Bạn đồng hành: ${activeMascot.name} — bấm để đổi`}
+              style={{
+                backgroundColor: activeMascot.accentBg,
+                borderColor: activeMascot.accentColor
+              }}
+              className="hidden md:inline-flex w-8 h-8 rounded-full border-2 overflow-hidden items-end justify-center shrink-0 hover:scale-105 active:scale-95 transition-transform shadow-sm"
+            >
+              <img
+                src={activeMascot.image}
+                alt={activeMascot.name}
+                draggable={false}
+                className="w-full h-full object-contain scale-110"
+              />
+            </button>
             <button
               type="button"
               onClick={() => {

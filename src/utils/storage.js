@@ -18,6 +18,7 @@ function getYesterdayKey() {
 export const DEFAULT_PROGRESS = {
   displayMode: 'romaji', // 'romaji' | 'dual' | 'japanese'
   activeCourseId: 'comm-zero',
+  activeMascotId: 'raiden',
   xp: 0,
   dailyXp: 0,
   dailyGoal: 50,
@@ -74,6 +75,10 @@ export function loadProgress() {
           : ['comm-zero', 'hiragana', 'katakana'].includes(parsed.activeCourseId)
           ? parsed.activeCourseId
           : 'comm-zero',
+      activeMascotId:
+        typeof parsed.activeMascotId === 'string' && parsed.activeMascotId.trim()
+          ? parsed.activeMascotId.trim()
+          : 'raiden',
       completedLessons: Array.isArray(parsed.completedLessons)
         ? [...new Set(parsed.completedLessons)]
         : [],
@@ -317,6 +322,10 @@ export function parseImportedProgress(rawText) {
         : ['comm-zero', 'hiragana', 'katakana'].includes(data.activeCourseId)
         ? data.activeCourseId
         : 'comm-zero',
+    activeMascotId:
+      typeof data.activeMascotId === 'string' && data.activeMascotId.trim()
+        ? data.activeMascotId.trim()
+        : 'raiden',
     xp: Number.isFinite(Number(data.xp)) ? Math.max(0, Number(data.xp)) : 0,
     dailyXp: Number.isFinite(Number(data.dailyXp)) ? Math.max(0, Number(data.dailyXp)) : 0,
     dailyGoal: Number.isFinite(Number(data.dailyGoal)) ? Math.max(10, Number(data.dailyGoal)) : 50,

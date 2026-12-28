@@ -5,17 +5,34 @@ import DisplayModeToggle from '../common/DisplayModeToggle.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 
 export function MobileTopBar({ onOpenCourseModal }) {
-  const { progress, toggleSound, openCheatSheet, sfx } = useApp();
+  const { progress, activeMascot, openMascotPicker, toggleSound, openCheatSheet, sfx } = useApp();
 
   return (
     <header className="md:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E5E7EB] px-2.5 pt-safe pb-2 shadow-sm flex flex-col gap-2">
-      {/* Row 1: Compact brand + Streak/XP + Sound + Cheat Sheet + Chuyển khóa học */}
+      {/* Row 1: Quick Chibi Avatar + Brand + Streak/XP + Sound + Phao + Khóa */}
       <div className="flex items-center justify-between gap-1.5 min-w-0">
-        <div className="flex items-center gap-1 shrink-0">
-          <span className="relative inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#FFFDF5] border-2 border-[#5C4033]">
-            <span className="absolute -top-1.5 w-2.5 h-2 rounded-full bg-[#FF9600] border border-[#5C4033]" />
-            <span className="text-[8px] font-black text-[#5C4033]">•‿•</span>
-          </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              sfx.click();
+              openMascotPicker();
+            }}
+            aria-label={`Đổi bạn đồng hành (đang chọn ${activeMascot.name})`}
+            title={`Đang chọn: ${activeMascot.name} — bấm để đổi`}
+            style={{
+              backgroundColor: activeMascot.accentBg,
+              borderColor: activeMascot.accentColor
+            }}
+            className="w-8 h-8 rounded-full border-2 overflow-hidden flex items-end justify-center shrink-0 active:scale-95 transition-transform shadow-sm"
+          >
+            <img
+              src={activeMascot.image}
+              alt={activeMascot.name}
+              draggable={false}
+              className="w-full h-full object-contain scale-110"
+            />
+          </button>
           <span className="text-sm font-black tracking-tight text-[#5C4033]">
             Mochi<span className="text-[#58CC02]">Go</span>
           </span>

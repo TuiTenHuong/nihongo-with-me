@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Zap, Target, Clock, Flame } from 'lucide-react';
 import { motion } from 'framer-motion';
-import MochiMascot from '../artwork/MochiMascot.jsx';
+import ChibiMascot from '../artwork/ChibiMascot.jsx';
 import { fireConfetti, prefersReducedMotion } from '../../utils/confetti.js';
 
 function useCountUp(target, durationMs = 700, startDelayMs = 150) {
@@ -79,11 +79,14 @@ export default function LessonCompleteScreen({
         initial={{ scale: 0.7, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 360, damping: 18 }}
-        className="flex justify-center"
+        className="flex justify-center pt-10"
       >
-        <div className="animate-float">
-          <MochiMascot mood="cheer" size={120} />
-        </div>
+        <ChibiMascot
+          state="celebrate"
+          size={138}
+          showBubble
+          quoteKey={title}
+        />
       </motion.div>
 
       <motion.h2

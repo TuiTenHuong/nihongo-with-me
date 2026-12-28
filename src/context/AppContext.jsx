@@ -24,6 +24,7 @@ import {
   playTick,
   playWrong
 } from '../utils/soundFx.js';
+import { getMascotById } from '../data/mascots.ts';
 
 const AppContext = createContext(null);
 
@@ -31,6 +32,7 @@ export function AppProvider({ children }) {
   const [progress, setProgress] = useState(() => loadProgress());
   const [activeSpeakingId, setActiveSpeakingId] = useState(null);
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
+  const [mascotPickerOpen, setMascotPickerOpen] = useState(false);
   const [activeTourTab, setActiveTourTab] = useState(null);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
@@ -66,6 +68,13 @@ export function AppProvider({ children }) {
   const setActiveCourseId = useCallback((courseId) => {
     setProgress((prev) => ({ ...prev, activeCourseId: courseId }));
   }, []);
+
+  const setActiveMascotId = useCallback((mascotId) => {
+    const chosen = getMascotById(mascotId);
+    setProgress((prev) => ({ ...prev, activeMascotId: chosen.id }));
+  }, []);
+
+  const activeMascot = getMascotById(progress.activeMascotId);
 
   const completeLesson = useCallback((lessonId, xpGain = 20, phraseIds = []) => {
     setProgress((prev) => recordLessonCompletion(prev, lessonId, xpGain, phraseIds));
@@ -219,6 +228,11 @@ export function AppProvider({ children }) {
         displayMode: progress.displayMode,
         setDisplayMode,
         setActiveCourseId,
+        activeMascot,
+        setActiveMascotId,
+        mascotPickerOpen,
+        openMascotPicker: () => setMascotPickerOpen(true),
+        closeMascotPicker: () => setMascotPickerOpen(false),
         completeLesson,
         recordPhraseMistake,
         recordSpeechMistake,
