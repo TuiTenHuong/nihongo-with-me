@@ -396,23 +396,21 @@ export default function LessonModal({ lesson, onClose }) {
                 : 'bg-[#FEE2E2] border-[#FCA5A5]'
             }`}
           >
-            <div className="max-w-[560px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="max-w-[640px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-5">
               {isSpeakingStep ? (
                 <>
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#57534E]">
+                  <div className="flex items-center gap-3 text-xs font-extrabold text-[#57534E] min-w-0 flex-1">
                     <ChibiMascot
                       state={
                         speakingQuietOk || (speakingScore !== null && speakingScore >= 70)
                           ? 'happy'
                           : 'idle'
                       }
-                      size={54}
-                      showBubble={speakingQuietOk || (speakingScore !== null && speakingScore >= 70)}
-                      bubbleAlign="left"
-                      quoteKey={`speak-${speakingScore}-${speakingQuietOk}`}
+                      size={56}
+                      hideFloatingBubble
                       className="shrink-0"
                     />
-                    <span>
+                    <span className="leading-snug">
                       {speakingQuietOk
                         ? 'Tuyệt vời! Bạn đã chọn đúng câu giao tiếp!'
                         : speakingScore !== null && speakingScore >= 70
@@ -423,7 +421,7 @@ export default function LessonModal({ lesson, onClose }) {
                   <button
                     type="button"
                     onClick={handleContinue}
-                    className={`btn-3d w-full sm:w-auto sm:min-w-[170px] min-h-[52px] py-3.5 px-6 rounded-2xl font-black text-base text-white border-b-4 active:border-b-0 ${
+                    className={`btn-3d w-full sm:w-auto sm:min-w-[160px] shrink-0 min-h-[52px] py-3.5 px-6 rounded-2xl font-black text-base text-white border-b-4 active:border-b-0 ${
                       speakingQuietOk || (speakingScore !== null && speakingScore >= 70)
                         ? 'bg-[#58CC02] hover:bg-[#61e002] border-[#46A302]'
                         : 'bg-[#0EA5E9] hover:bg-[#38bdf8] border-[#0284C7]'
@@ -443,36 +441,27 @@ export default function LessonModal({ lesson, onClose }) {
                           : 'happy'
                         : 'encourage';
                       return (
-                        <div className="flex items-end gap-2 flex-1 min-w-0">
-                          <div className="hidden sm:flex shrink-0">
-                            <ChibiMascot
-                              state={mascotState}
-                              size={74}
-                              showBubble
-                              bubbleAlign="left"
-                              quoteKey={`${currentStep.id}-${isCorrect}-${combo}`}
-                            />
-                          </div>
-                          <AnswerFeedbackBox
-                            isCorrect={isCorrect}
-                            heading={
-                              isCorrect
-                                ? combo >= 3
-                                  ? `Combo ${combo}x! Đỉnh quá!`
-                                  : 'Chuẩn quá! Tuyệt vời!'
-                                : 'Chưa đúng rồi, xem gợi ý nhé!'
-                            }
-                            why={fb.why}
-                            quickTip={fb.quickTip}
-                            audioText={fb.audioText}
-                            idPrefix={`fb-${currentStep.id}`}
-                          />
-                        </div>
+                        <AnswerFeedbackBox
+                          isCorrect={isCorrect}
+                          heading={
+                            isCorrect
+                              ? combo >= 3
+                                ? `Combo ${combo}x! Đỉnh quá!`
+                                : 'Tuyệt vời! Chuẩn quá!'
+                              : 'Chưa chính xác, xem gợi ý nhé!'
+                          }
+                          why={fb.why}
+                          quickTip={fb.quickTip}
+                          audioText={fb.audioText}
+                          idPrefix={`fb-${currentStep.id}`}
+                          mascotState={mascotState}
+                          quoteKey={`${currentStep.id}-${isCorrect}-${combo}`}
+                        />
                       );
                     })()
                   ) : (
-                    <div className="hidden sm:flex items-center gap-2.5 text-xs font-extrabold text-[#9CA3AF]">
-                      <ChibiMascot state="idle" size={58} bubbleAlign="left" />
+                    <div className="hidden sm:flex items-center gap-3 text-xs font-extrabold text-[#9CA3AF]">
+                      <ChibiMascot state="idle" size={58} hideFloatingBubble />
                       <span>Chọn đáp án rồi bấm Kiểm tra nhé!</span>
                     </div>
                   )}
@@ -481,7 +470,7 @@ export default function LessonModal({ lesson, onClose }) {
                     type="button"
                     disabled={!checked && !isAnswerReady()}
                     onClick={checked ? handleContinue : handleCheck}
-                    className={`btn-3d w-full sm:w-auto sm:min-w-[160px] min-h-[52px] py-3.5 px-6 rounded-2xl font-black text-base text-white border-b-4 active:border-b-0 ${
+                    className={`btn-3d w-full sm:w-auto sm:min-w-[150px] shrink-0 min-h-[52px] py-3.5 px-6 rounded-2xl font-black text-base text-white border-b-4 active:border-b-0 ${
                       !checked && !isAnswerReady()
                         ? 'bg-[#D1D5DB] border-[#9CA3AF] cursor-not-allowed'
                         : checked && !isCorrect

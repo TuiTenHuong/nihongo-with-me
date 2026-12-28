@@ -499,7 +499,7 @@ export default function KanaLessonModal({ lesson, onClose, onGoToWrite }) {
                 : 'bg-[#FEE2E2] border-[#FCA5A5]'
             }`}
           >
-            <div className="max-w-[520px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="max-w-[640px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-5">
               {checked ? (
                 (() => {
                   const fb = buildStructuredFeedback(currentStep.data, lesson);
@@ -509,36 +509,27 @@ export default function KanaLessonModal({ lesson, onClose, onGoToWrite }) {
                       : 'happy'
                     : 'encourage';
                   return (
-                    <div className="flex items-end gap-2 flex-1 min-w-0">
-                      <div className="hidden sm:flex shrink-0">
-                        <ChibiMascot
-                          state={mascotState}
-                          size={72}
-                          showBubble
-                          bubbleAlign="left"
-                          quoteKey={`${currentStep.id}-${isCorrect}-${combo}`}
-                        />
-                      </div>
-                      <AnswerFeedbackBox
-                        isCorrect={isCorrect}
-                        heading={
-                          isCorrect
-                            ? combo >= 3
-                              ? `Combo ${combo}x! Giỏi quá!`
-                              : 'Chuẩn rồi! Giỏi quá!'
-                            : 'Chưa đúng, nhớ mẹo này nhé:'
-                        }
-                        why={fb.why}
-                        quickTip={fb.quickTip}
-                        audioText={fb.audioText}
-                        idPrefix={`kfb-${currentStep.id}`}
-                      />
-                    </div>
+                    <AnswerFeedbackBox
+                      isCorrect={isCorrect}
+                      heading={
+                        isCorrect
+                          ? combo >= 3
+                            ? `Combo ${combo}x! Giỏi quá!`
+                            : 'Tuyệt vời! Chuẩn rồi!'
+                          : 'Chưa chính xác, nhớ mẹo này nhé!'
+                      }
+                      why={fb.why}
+                      quickTip={fb.quickTip}
+                      audioText={fb.audioText}
+                      idPrefix={`kfb-${currentStep.id}`}
+                      mascotState={mascotState}
+                      quoteKey={`${currentStep.id}-${isCorrect}-${combo}`}
+                    />
                   );
                 })()
               ) : (
-                <div className="hidden sm:flex items-center gap-2 text-xs font-extrabold text-[#9CA3AF]">
-                  <ChibiMascot state="idle" size={56} bubbleAlign="left" />
+                <div className="hidden sm:flex items-center gap-3 text-xs font-extrabold text-[#9CA3AF]">
+                  <ChibiMascot state="idle" size={56} hideFloatingBubble />
                   <span>Chọn đáp án đúng rồi bấm Kiểm tra!</span>
                 </div>
               )}
@@ -547,7 +538,7 @@ export default function KanaLessonModal({ lesson, onClose, onGoToWrite }) {
                 type="button"
                 disabled={!checked && !selectedId}
                 onClick={checked ? handleContinue : handleCheck}
-                className={`btn-3d w-full sm:w-auto sm:min-w-[150px] min-h-[52px] py-3.5 px-6 rounded-2xl font-black text-white border-b-4 active:border-b-0 ${
+                className={`btn-3d w-full sm:w-auto sm:min-w-[150px] shrink-0 min-h-[52px] py-3.5 px-6 rounded-2xl font-black text-white border-b-4 active:border-b-0 ${
                   !checked && !selectedId
                     ? 'bg-[#D1D5DB] border-[#9CA3AF] cursor-not-allowed'
                     : checked && !isCorrect

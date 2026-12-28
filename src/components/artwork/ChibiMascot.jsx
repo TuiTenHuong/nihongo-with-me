@@ -21,8 +21,10 @@ export default function ChibiMascot({
   size = 96,
   interactive = true,
   showBubble = false,
+  hideFloatingBubble = false,
   bubbleAlign = 'center',
   quoteKey,
+  onTapQuote,
   className = ''
 }) {
   const { progress, sfx } = useApp();
@@ -32,17 +34,26 @@ export default function ChibiMascot({
   const [tapBounce, setTapBounce] = useState(0);
   const [tapQuote, setTapQuote] = useState('');
   const [stateQuote, setStateQuote] = useState('');
+  const [dismissedStateQuote, setDismissedStateQuote] = useState(false);
+  const [resolvedAlign, setResolvedAlign] = useState(bubbleAlign);
+  const wrapperRef = useRef(null);
   const hideTimerRef = useRef(null);
+
+  // Sync resolved alignment when prop changes
+  useEffect(() => {
+    setResolvedAlign(bubbleAlign);
+  }, [bubbleAlign]);
 
   // Update contextual quote whenever state / quoteKey / character changes
   useEffect(() => {
-    if (showBubble && state !== 'idle') {
+    setDismissedStateQuote(false);
+    if (showBubble && !hideFloatingBubble && state !== 'idle') {
       setStateQuote((prev) => pickMascotQuote(mascot, state, prev));
-    } else if (!showBubble) {
+    } else if (!showBubble || hideFloatingBubble) {
       setStateQuote('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, showBubble, quoteKey, mascot.id]);
+  }, [state, showBubble, hideFloatingBubble, quoteKey, mascot.id]);
 
   // Cleanup tap bubble timer
   useEffect(() => {
@@ -51,19 +62,50 @@ export default function ChibiMascot({
     };
   }, []);
 
+  const activeBubbleText = hideFloatingBubble
+    ? ''
+    : tapQuote || (showBubble && !dismissedStateQuote ? stateQuote : '');
+
+  // Clamp floating bubble horizontally so it stays safely inside viewport bounds
+  useEffect(() => {
+    if (!activeBubbleText || hideFloatingBubble || !wrapperRef.current) return undefined;
+    const measure = () => {
+      const rect = wrapperRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const vw = window.innerWidth;
+      if (rect.left < 115) setResolvedAlign('left');
+      else if (vw - rect.right < 115) setResolvedAlign('right');
+      else setResolvedAlign(bubbleAlign);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [activeBubbleText, hideFloatingBubble, bubbleAlign]);
+
   const handleTap = (e) => {
     if (!interactive) return;
     e.stopPropagation();
     sfx.click();
     setTapBounce((n) => n + 1);
-    setTapQuote((prev) => pickMascotQuote(mascot, 'tap', prev));
+    const nextQuote = pickMascotQuote(mascot, 'tap', tapQuote);
+    if (hideFloatingBubble) {
+      onTapQuote?.(nextQuote);
+      return;
+    }
+    setTapQuote(nextQuote);
+    onTapQuote?.(nextQuote);
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     hideTimerRef.current = setTimeout(() => {
       setTapQuote('');
-    }, 3800);
+    }, 3000);
   };
 
-  const activeBubbleText = tapQuote || (showBubble ? stateQuote : '');
+  const handleDismissBubble = (e) => {
+    e.stopPropagation();
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    setTapQuote('');
+    setDismissedStateQuote(true);
+  };
 
   const getMotionProps = () => {
     if (reduced) {
@@ -119,16 +161,16 @@ export default function ChibiMascot({
   };
 
   const bubblePositionClass =
-    bubbleAlign === 'left'
+    resolvedAlign === 'left'
       ? 'left-0'
-      : bubbleAlign === 'right'
+      : resolvedAlign === 'right'
       ? 'right-0'
       : 'left-1/2 -translate-x-1/2';
 
   const tailPositionClass =
-    bubbleAlign === 'left'
+    resolvedAlign === 'left'
       ? 'left-6'
-      : bubbleAlign === 'right'
+      : resolvedAlign === 'right'
       ? 'right-6'
       : 'left-1/2 -translate-x-1/2';
 
@@ -137,23 +179,29 @@ export default function ChibiMascot({
 
   return (
     <div
+      ref={wrapperRef}
       className={`relative inline-flex flex-col items-center justify-end select-none ${className}`}
       style={{ width: size, height: size }}
     >
-      {/* Floating Speech Bubble */}
+      {/* Floating Speech Bubble (only on main screens where hideFloatingBubble is false) */}
       <AnimatePresence>
-        {activeBubbleText && (
+        {!hideFloatingBubble && activeBubbleText && (
           <motion.div
             key={activeBubbleText}
             initial={{ opacity: 0, y: 8, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.92 }}
             transition={{ type: 'spring', stiffness: 460, damping: 26 }}
+            onClick={handleDismissBubble}
+            role="button"
+            tabIndex={0}
+            aria-label="Đóng câu thoại nhân vật"
+            title="Chạm để đóng"
             style={{
               borderColor: mascot.accentBorder,
-              maxWidth: 'min(220px, calc(100vw - 32px))'
+              maxWidth: 'min(204px, calc(100vw - 24px))'
             }}
-            className={`absolute bottom-full mb-2.5 z-40 w-max bg-white/95 backdrop-blur border-2 rounded-2xl px-3 py-2 shadow-lg pointer-events-none ${bubblePositionClass}`}
+            className={`absolute bottom-full mb-2.5 z-40 w-max bg-white/95 backdrop-blur border-2 rounded-2xl px-3 py-2 shadow-lg pointer-events-auto cursor-pointer text-left ${bubblePositionClass}`}
           >
             <span
               className="inline-block text-[9px] font-black uppercase tracking-wide text-white px-1.5 py-0.5 rounded-full mb-0.5"
