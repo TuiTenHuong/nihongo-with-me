@@ -67,12 +67,12 @@ export default function RightSidebar({ onOpenCourseModal, onEditNickname }) {
       </div>
 
       {/* Interactive Chibi Companion + Streak / XP Stats Card */}
-      <div className="relative pt-16">
+      <div className="relative pt-[72px]">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 z-20">
           <ChibiMascot state="idle" size={108} interactive bubbleAlign="right" />
         </div>
 
-        <div className="bg-white/95 backdrop-blur rounded-3xl p-3.5 lg:p-5 pt-12 shadow-[0_10px_28px_rgba(45,76,42,0.16)] border border-white">
+        <div className="bg-white/95 backdrop-blur rounded-3xl px-3.5 pb-3.5 lg:px-5 lg:pb-5 pt-12 shadow-[0_10px_28px_rgba(45,76,42,0.16)] border border-white">
           <div className="flex flex-col items-center gap-1.5 mb-3">
             <div className="flex items-center justify-center gap-1.5">
               <span className="text-xs font-black text-[#5C4033] truncate">
