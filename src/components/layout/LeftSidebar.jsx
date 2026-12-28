@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, MessageCircle, BarChart3, PenTool, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, MessageCircle, BarChart3, PenTool, Volume2, VolumeX, LifeBuoy } from 'lucide-react';
 import { useApp } from '../../context/AppContext.jsx';
 
 export const NAV_ITEMS = [
@@ -27,7 +27,7 @@ function BrandLogo() {
 }
 
 export default function LeftSidebar({ activeTab, onChangeTab }) {
-  const { progress, toggleSound, sfx } = useApp();
+  const { progress, toggleSound, openCheatSheet, sfx } = useApp();
 
   return (
     <aside className="hidden md:flex flex-col gap-4 lg:gap-5 sticky top-4 lg:top-6 self-start">
@@ -76,6 +76,19 @@ export default function LeftSidebar({ activeTab, onChangeTab }) {
           })}
         </ul>
       </nav>
+
+      {/* Quick Cheat Sheet trigger button */}
+      <button
+        type="button"
+        onClick={() => {
+          sfx.click();
+          openCheatSheet();
+        }}
+        className="btn-3d-yellow flex items-center justify-center gap-2 px-4 py-2.5 text-xs shadow-md"
+      >
+        <LifeBuoy className="w-4 h-4 text-[#D97706] stroke-[2.5]" />
+        Phao giao tiếp 30s
+      </button>
 
       {/* Sound Effects Toggle pill */}
       <button

@@ -1,30 +1,30 @@
 import React, { useState } from 'react';
-import { Volume2, Turtle, Sparkles } from 'lucide-react';
+import { Volume2, Turtle, Sparkles, Mic } from 'lucide-react';
 import MochiMascot from '../artwork/MochiMascot.jsx';
 import JapaneseText from '../common/JapaneseText.jsx';
 import AudioButtons from '../common/AudioButtons.jsx';
+import SpeechStudioPanel from '../speech/SpeechStudioPanel.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 
 /**
  * MochiKana-inspired Intro Step supporting 3 to 5 core yellow phrase cards cleanly
- * on both mobile and desktop viewports + detailed cultural nuance panel underneath.
+ * on both mobile and desktop viewports + particle chunking + optional Mic Pro practice.
  */
 export default function IntroStep({ heading, phrases = [], onStart }) {
   const { speak, activeSpeakingId, sfx } = useApp();
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [showMicTry, setShowMicTry] = useState(false);
 
   const activePhrase = phrases[selectedIdx] || phrases[0];
 
   const handleCardSelect = (idx, phrase) => {
     sfx.click();
     setSelectedIdx(idx);
+    setShowMicTry(false);
     speak(phrase.ja, 1.0, `intro-top-${phrase.id}`);
   };
 
-  const gridColsClass =
-    phrases.length >= 4
-      ? 'grid-cols-2 sm:grid-cols-3'
-      : 'grid-cols-3';
+  const gridColsClass = phrases.length >= 4 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-3';
 
   return (
     <div className="flex flex-col items-center text-center pt-2 pb-6 w-full">
@@ -46,7 +46,6 @@ export default function IntroStep({ heading, phrases = [], onStart }) {
           const isSpeaking = activeSpeakingId === `intro-top-${phrase.id}`;
           return (
             <div key={phrase.id} className="relative pt-4">
-              {/* Floating white circular speaker button overlapping top center */}
               <button
                 type="button"
                 aria-label={`Nghe ${phrase.romaji} tốc độ chuẩn`}
@@ -64,7 +63,6 @@ export default function IntroStep({ heading, phrases = [], onStart }) {
                 <Volume2 className={`w-4 h-4 sm:w-5 sm:h-5 ${isSpeaking ? 'animate-pulse' : ''}`} />
               </button>
 
-              {/* Warm yellow rounded card (div role=button to avoid nested button HTML issue) */}
               <div
                 role="button"
                 tabIndex={0}
@@ -90,7 +88,6 @@ export default function IntroStep({ heading, phrases = [], onStart }) {
                   />
                 </div>
 
-                {/* Slow 0.75x button */}
                 <button
                   type="button"
                   onClick={(e) => {
@@ -112,11 +109,11 @@ export default function IntroStep({ heading, phrases = [], onStart }) {
         })}
       </div>
 
-      {/* Selected phrase context & nuance explanation panel */}
+      {/* Selected phrase context, particle chunking toggle & Speech Engine Pro try-it panel */}
       {activePhrase && (
         <div
           key={activePhrase.id}
-          className="animate-pop w-full mt-5 bg-[#FFFDF5] border-2 border-[#FDE68A] rounded-3xl p-4 sm:p-5 text-left shadow-sm"
+          className="animate-pop w-full mt-5 bg-[#FFFDF5] border-2 border-[#FDE68A] rounded-3xl p-4 sm:p-5 text-left shadow-sm space-y-3"
         >
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
@@ -125,14 +122,42 @@ export default function IntroStep({ heading, phrases = [], onStart }) {
                 romajiChunked={activePhrase.romajiChunked}
                 ja={activePhrase.ja}
                 preferChunked
+                showChunkToggle
                 size="lg"
               />
               <p className="text-base font-black text-[#15803D] mt-1">{activePhrase.vi}</p>
             </div>
-            <AudioButtons text={activePhrase.ja} idPrefix={`intro-detail-${activePhrase.id}`} />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <AudioButtons text={activePhrase.ja} idPrefix={`intro-detail-${activePhrase.id}`} />
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.click();
+                  setShowMicTry((v) => !v);
+                }}
+                className={`btn-3d inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-extrabold border border-b-2 ${
+                  showMicTry
+                    ? 'bg-[#0EA5E9] border-[#0284C7] text-white'
+                    : 'bg-[#EEF9FF] hover:bg-[#ddf3ff] border-[#BAE6FD] text-[#0284C7]'
+                }`}
+              >
+                <Mic className="w-3.5 h-3.5" />
+                {showMicTry ? 'Ẩn Mic' : 'Thử nói'}
+              </button>
+            </div>
           </div>
 
-          <div className="mt-3 pt-3 border-t border-[#FEF08A] flex items-start gap-2">
+          {showMicTry && (
+            <div className="pt-2 border-t border-[#FEF08A]">
+              <SpeechStudioPanel
+                target={activePhrase}
+                idPrefix={`intro-mic-${activePhrase.id}`}
+                compact
+              />
+            </div>
+          )}
+
+          <div className="pt-3 border-t border-[#FEF08A] flex items-start gap-2">
             <Sparkles className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
             <p className="text-xs sm:text-sm font-bold text-[#78350F] leading-relaxed">
               <span className="font-black">Mẹo văn hóa / Ngữ cảnh: </span>

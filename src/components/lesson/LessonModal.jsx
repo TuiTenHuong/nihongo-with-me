@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { X, CheckCircle2, XCircle, Zap, Flame, Volume2, VolumeX } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { X, CheckCircle2, XCircle, Volume2, VolumeX, Flame } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import GardenBackground from '../artwork/GardenBackground.jsx';
 import MochiMascot from '../artwork/MochiMascot.jsx';
 import DisplayModeToggle from '../common/DisplayModeToggle.jsx';
@@ -9,18 +10,40 @@ import IntroStep from './IntroStep.jsx';
 import ListeningStep from './ListeningStep.jsx';
 import BuilderStep from './BuilderStep.jsx';
 import SituationStep from './SituationStep.jsx';
+import SpeakingStep from './SpeakingStep.jsx';
+import LessonCompleteScreen from './LessonCompleteScreen.jsx';
 import { useApp } from '../../context/AppContext.jsx';
+import { getTodayKey } from '../../utils/storage.js';
 
 export default function LessonModal({ lesson, onClose }) {
-  const { progress, toggleSound, completeLesson, recordPhraseMistake, sfx } = useApp();
+  const { progress, toggleSound, completeLesson, recordPhraseMistake, speak, sfx } = useApp();
 
-  // Build initial step queue: Intro (3 yellow cards) -> Exercises
+  // Track elapsed time & whether this is the learner's first study action today
+  const startTimeRef = useRef(Date.now());
+  const wasFirstTodayRef = useRef(progress.lastStudyDate !== getTodayKey());
+
+  // Build initial step queue: Intro cards -> Exercises -> 1 Speech Engine Pro Speaking step
   const initialQueue = useMemo(() => {
     if (!lesson) return [];
-    return [
-      { kind: 'intro', id: `${lesson.id}-intro` },
-      ...lesson.exercises.map((ex) => ({ kind: 'exercise', id: ex.id, data: ex }))
-    ];
+    const baseExercises = lesson.exercises.map((ex) => ({
+      kind: 'exercise',
+      id: ex.id,
+      data: ex
+    }));
+    const speakPhrase = lesson.intro?.[0];
+    if (speakPhrase) {
+      baseExercises.push({
+        kind: 'exercise',
+        id: `${lesson.id}-speak-pro`,
+        data: {
+          type: 'speaking',
+          id: `${lesson.id}-speak-pro`,
+          phrase: speakPhrase,
+          explanation: `Câu mẫu: "${speakPhrase.romaji}" — ${speakPhrase.vi}`
+        }
+      });
+    }
+    return [{ kind: 'intro', id: `${lesson.id}-intro` }, ...baseExercises];
   }, [lesson]);
 
   const [queue, setQueue] = useState(initialQueue);
@@ -31,18 +54,26 @@ export default function LessonModal({ lesson, onClose }) {
   const [checked, setChecked] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [mistakes, setMistakes] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [speakingScore, setSpeakingScore] = useState(null);
+  const [speakingQuietOk, setSpeakingQuietOk] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [finished, setFinished] = useState(false);
 
   if (!lesson) return null;
 
   const currentStep = queue[stepIdx];
   const totalBase = initialQueue.length;
+  const totalGraded = Math.max(1, totalBase - 1);
   const progressPct = finished
     ? 100
     : Math.min(98, Math.round((completedCount / Math.max(1, totalBase)) * 100));
 
+  const isSpeakingStep = currentStep?.kind === 'exercise' && currentStep.data.type === 'speaking';
+
   const isAnswerReady = () => {
     if (!currentStep || currentStep.kind !== 'exercise') return false;
+    if (currentStep.data.type === 'speaking') return true;
     if (currentStep.data.type === 'builder') return selectedTokens.length > 0;
     return Boolean(selectedId);
   };
@@ -52,6 +83,8 @@ export default function LessonModal({ lesson, onClose }) {
     setSelectedTokens([]);
     setChecked(false);
     setIsCorrect(false);
+    setSpeakingScore(null);
+    setSpeakingQuietOk(false);
   };
 
   const handleStartFromIntro = () => {
@@ -65,7 +98,9 @@ export default function LessonModal({ lesson, onClose }) {
     const ex = currentStep.data;
     let right = false;
 
-    if (ex.type === 'builder') {
+    if (ex.type === 'speaking') {
+      right = true;
+    } else if (ex.type === 'builder') {
       right =
         selectedTokens.length === ex.correctOrder.length &&
         selectedTokens.every((id, i) => id === ex.correctOrder[i]);
@@ -77,12 +112,28 @@ export default function LessonModal({ lesson, onClose }) {
     setIsCorrect(right);
 
     if (right) {
-      sfx.correct();
+      const nextCombo = combo + 1;
+      setCombo(nextCombo);
+      sfx.correct(nextCombo);
       setCompletedCount((c) => Math.min(totalBase, c + 1));
+
+      // Auto-read full sentence aloud when Builder exercise is assembled correctly!
+      if (ex.type === 'builder') {
+        const tokenMap = Object.fromEntries((ex.tokens || []).map((t) => [t.id, t]));
+        const assembledJa = ex.correctOrder
+          .map((id) => tokenMap[id]?.ja || '')
+          .join('');
+        const audioToRead = ex.audioText || assembledJa;
+        if (audioToRead) {
+          setTimeout(() => {
+            speak(audioToRead, 1.0, `builder-ok-${ex.id}`);
+          }, 260);
+        }
+      }
     } else {
+      setCombo(0);
       sfx.wrong();
       setMistakes((m) => m + 1);
-      // Capture related intro phrase(s) so Review SRS automatically queues mistakes
       const matchedPhraseIds = lesson.intro
         .filter(
           (p) =>
@@ -101,7 +152,6 @@ export default function LessonModal({ lesson, onClose }) {
       if (fallbackIds.length > 0) {
         recordPhraseMistake(fallbackIds);
       }
-      // Queue retry at the end so learner masters it!
       setQueue((prev) => [
         ...prev,
         { kind: 'exercise', id: `${ex.id}-retry-${Date.now()}`, data: ex, isRetry: true }
@@ -112,6 +162,8 @@ export default function LessonModal({ lesson, onClose }) {
   const handleContinue = () => {
     sfx.click();
     if (stepIdx + 1 >= queue.length) {
+      const elapsed = Math.max(5, Math.round((Date.now() - startTimeRef.current) / 1000));
+      setElapsedSeconds(elapsed);
       const phraseIds = lesson.intro.map((p) => p.id);
       completeLesson(lesson.id, lesson.xp || 20, phraseIds);
       sfx.complete();
@@ -122,15 +174,19 @@ export default function LessonModal({ lesson, onClose }) {
     resetInputs();
   };
 
+  const accuracyPct = Math.max(
+    40,
+    Math.min(100, Math.round(((totalGraded - mistakes) / totalGraded) * 100))
+  );
+
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden flex justify-center">
       <GardenBackground />
 
-      {/* Centered white MochiKana-style lesson sheet */}
       <div className="relative z-10 w-full max-w-[700px] min-h-[100dvh] bg-white md:my-4 md:min-h-[calc(100vh-2rem)] md:rounded-3xl shadow-2xl flex flex-col justify-between overflow-x-hidden">
-        {/* Top bar: Close + Duolingo progress bar + DisplayModeToggle */}
+        {/* Top bar: Close + Duolingo progress bar + Combo badge + Sound Toggle */}
         <header className="px-4 sm:px-6 pt-4 pb-3 border-b border-[#F1F5F9] flex flex-col gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={onClose}
@@ -148,6 +204,21 @@ export default function LessonModal({ lesson, onClose }) {
                 <span className="absolute top-0.5 left-2 right-2 h-1 bg-white/35 rounded-full" />
               </div>
             </div>
+
+            <AnimatePresence>
+              {!finished && combo >= 2 && (
+                <motion.span
+                  key={combo}
+                  initial={{ scale: 0.7, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.7, opacity: 0 }}
+                  className="inline-flex items-center gap-0.5 bg-[#FFF4B8] border border-[#F5C518] text-[#B45309] text-[11px] font-black px-2 py-0.5 rounded-full shrink-0"
+                >
+                  <Flame className="w-3.5 h-3.5 fill-[#FF9600] text-[#EA580C]" />
+                  {combo}x
+                </motion.span>
+              )}
+            </AnimatePresence>
 
             <button
               type="button"
@@ -221,41 +292,50 @@ export default function LessonModal({ lesson, onClose }) {
                   checked={checked}
                 />
               )}
+
+              {currentStep.data.type === 'speaking' && (
+                <SpeakingStep
+                  phrase={currentStep.data.phrase}
+                  lessonPhrases={lesson.intro}
+                  onScored={(res) => {
+                    setSpeakingScore(res.score);
+                    if (res.score >= 70) {
+                      setCompletedCount((c) => Math.min(totalBase, c + 1));
+                    }
+                  }}
+                  onQuietAnswer={(ok) => {
+                    if (ok) {
+                      setSpeakingQuietOk(true);
+                      const nextCombo = combo + 1;
+                      setCombo(nextCombo);
+                      sfx.correct(nextCombo);
+                      setCompletedCount((c) => Math.min(totalBase, c + 1));
+                    }
+                  }}
+                />
+              )}
             </div>
           )}
 
           {finished && (
-            <div className="animate-pop w-full max-w-md text-center py-4">
-              <div className="flex justify-center animate-float">
-                <MochiMascot mood="cheer" size={126} />
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-[#3C3C3C] mt-2">
-                Hoàn thành xuất sắc!
-              </h2>
-              <p className="text-sm font-bold text-[#78716C] mt-1">
-                Bạn vừa nắm chắc bài “{lesson.title}” rồi đấy!
-              </p>
-
-              {/* Reward badges */}
-              <div className="grid grid-cols-2 gap-3 mt-5">
-                <div className="bg-[#FEFCE8] border-2 border-[#FEF08A] rounded-2xl p-3.5">
-                  <div className="flex items-center justify-center gap-1 text-[#CA8A04] font-black text-2xl">
-                    <Zap className="w-6 h-6 fill-[#FACC15]" />+{lesson.xp || 20} XP
-                  </div>
-                  <span className="text-xs font-extrabold text-[#854D0E]">Điểm kinh nghiệm</span>
-                </div>
-                <div className="bg-[#FFF7ED] border-2 border-[#FED7AA] rounded-2xl p-3.5">
-                  <div className="flex items-center justify-center gap-1 text-[#EA580C] font-black text-2xl">
-                    <Flame className="w-6 h-6 fill-[#FB923C]" />
-                    {progress.streak} ngày
-                  </div>
-                  <span className="text-xs font-extrabold text-[#9A3412]">
-                    {mistakes === 0 ? 'Chính xác 100%!' : `Làm lại ${mistakes} câu`}
-                  </span>
-                </div>
-              </div>
-
-              {/* Recap mastered phrases */}
+            <LessonCompleteScreen
+              title="Hoàn thành xuất sắc!"
+              subtitle={`Bạn vừa nắm chắc bài “${lesson.title}” rồi đấy!`}
+              xpEarned={lesson.xp || 20}
+              accuracyPct={mistakes === 0 ? 100 : accuracyPct}
+              elapsedSeconds={elapsedSeconds}
+              streak={progress.streak}
+              isFirstLessonToday={wasFirstTodayRef.current}
+              actions={
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="btn-3d-green w-full py-4 text-base shadow-md"
+                >
+                  Quay về lộ trình
+                </button>
+              }
+            >
               <div className="mt-5 text-left space-y-2">
                 <p className="text-xs font-black uppercase text-[#78716C] px-1">
                   Mẫu câu đã mở khóa
@@ -266,30 +346,26 @@ export default function LessonModal({ lesson, onClose }) {
                     className="bg-[#F7F9F4] border border-[#E5E7EB] rounded-2xl p-3 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <JapaneseText romaji={p.romaji} ja={p.ja} size="sm" />
+                      <JapaneseText romaji={p.romaji} ja={p.ja} size="sm" showChunkToggle />
                       <p className="text-xs font-bold text-[#15803D]">{p.vi}</p>
                     </div>
                     <AudioButtons text={p.ja} idPrefix={`recap-${p.id}`} size="sm" />
                   </div>
                 ))}
               </div>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="btn-3d-green w-full mt-6 py-4 text-base shadow-md"
-              >
-                Quay về lộ trình
-              </button>
-            </div>
+            </LessonCompleteScreen>
           )}
         </main>
 
-        {/* Bottom Check / Feedback Bar (sticky with safe bottom padding on mobile) */}
+        {/* Bottom Check / Feedback Bar */}
         {!finished && currentStep?.kind === 'exercise' && (
           <footer
             className={`sticky bottom-0 z-20 px-4 sm:px-8 pt-4 pb-lesson-safe border-t-2 transition-colors shadow-[0_-6px_20px_rgba(0,0,0,0.06)] ${
-              !checked
+              isSpeakingStep
+                ? speakingQuietOk || (speakingScore !== null && speakingScore >= 70)
+                  ? 'bg-[#DCFCE7] border-[#86EFAC]'
+                  : 'bg-white border-[#E5E7EB]'
+                : !checked
                 ? 'bg-white border-[#E5E7EB]'
                 : isCorrect
                 ? 'bg-[#DCFCE7] border-[#86EFAC]'
@@ -297,53 +373,92 @@ export default function LessonModal({ lesson, onClose }) {
             }`}
           >
             <div className="max-w-[560px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              {checked ? (
-                <div className="flex items-start gap-3 flex-1">
-                  <div className="shrink-0 mt-0.5">
-                    {isCorrect ? (
-                      <CheckCircle2 className="w-8 h-8 text-[#16A34A]" />
-                    ) : (
-                      <XCircle className="w-8 h-8 text-[#DC2626]" />
-                    )}
+              {isSpeakingStep ? (
+                <>
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#57534E]">
+                    <MochiMascot
+                      mood={
+                        speakingQuietOk || (speakingScore !== null && speakingScore >= 70)
+                          ? 'cheer'
+                          : 'happy'
+                      }
+                      size={44}
+                    />
+                    <span>
+                      {speakingQuietOk
+                        ? 'Tuyệt vời! Bạn đã chọn đúng câu giao tiếp!'
+                        : speakingScore !== null && speakingScore >= 70
+                        ? `Phát âm quá chuẩn (${speakingScore}%)! Hoàn tất bài thôi!`
+                        : 'Đọc thử bằng Mic Pro, hoặc chuyển "Không tiện nói?" nhé!'}
+                    </span>
                   </div>
-                  <div className="text-left">
-                    <p
-                      className={`text-base font-black ${
-                        isCorrect ? 'text-[#15803D]' : 'text-[#B91C1C]'
-                      }`}
-                    >
-                      {isCorrect ? 'Chuẩn quá! Tuyệt vời!' : 'Chưa đúng rồi, xem gợi ý nhé!'}
-                    </p>
-                    <p
-                      className={`text-xs sm:text-sm font-bold leading-snug mt-0.5 ${
-                        isCorrect ? 'text-[#166534]' : 'text-[#991B1B]'
-                      }`}
-                    >
-                      {currentStep.data.explanation}
-                    </p>
-                  </div>
-                </div>
+                  <button
+                    type="button"
+                    onClick={handleContinue}
+                    className={`btn-3d w-full sm:w-auto sm:min-w-[170px] min-h-[52px] py-3.5 px-6 rounded-2xl font-black text-base text-white border-b-4 active:border-b-0 ${
+                      speakingQuietOk || (speakingScore !== null && speakingScore >= 70)
+                        ? 'bg-[#58CC02] hover:bg-[#61e002] border-[#46A302]'
+                        : 'bg-[#0EA5E9] hover:bg-[#38bdf8] border-[#0284C7]'
+                    }`}
+                  >
+                    Hoàn thành bài
+                  </button>
+                </>
               ) : (
-                <div className="hidden sm:flex items-center gap-2 text-xs font-extrabold text-[#9CA3AF]">
-                  <MochiMascot mood="happy" size={44} />
-                  <span>Chọn đáp án rồi bấm Kiểm tra nhé!</span>
-                </div>
-              )}
+                <>
+                  {checked ? (
+                    <div className="flex items-start gap-3 flex-1">
+                      <div className="shrink-0 mt-0.5">
+                        {isCorrect ? (
+                          <CheckCircle2 className="w-8 h-8 text-[#16A34A]" />
+                        ) : (
+                          <XCircle className="w-8 h-8 text-[#DC2626]" />
+                        )}
+                      </div>
+                      <div className="text-left">
+                        <p
+                          className={`text-base font-black ${
+                            isCorrect ? 'text-[#15803D]' : 'text-[#B91C1C]'
+                          }`}
+                        >
+                          {isCorrect
+                            ? combo >= 3
+                              ? `Combo ${combo}x! Đỉnh quá!`
+                              : 'Chuẩn quá! Tuyệt vời!'
+                            : 'Chưa đúng rồi, xem gợi ý nhé!'}
+                        </p>
+                        <p
+                          className={`text-xs sm:text-sm font-bold leading-snug mt-0.5 ${
+                            isCorrect ? 'text-[#166534]' : 'text-[#991B1B]'
+                          }`}
+                        >
+                          {currentStep.data.explanation}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="hidden sm:flex items-center gap-2 text-xs font-extrabold text-[#9CA3AF]">
+                      <MochiMascot mood="happy" size={44} />
+                      <span>Chọn đáp án rồi bấm Kiểm tra nhé!</span>
+                    </div>
+                  )}
 
-              <button
-                type="button"
-                disabled={!checked && !isAnswerReady()}
-                onClick={checked ? handleContinue : handleCheck}
-                className={`btn-3d w-full sm:w-auto sm:min-w-[160px] min-h-[52px] py-3.5 px-6 rounded-2xl font-black text-base text-white border-b-4 active:border-b-0 ${
-                  !checked && !isAnswerReady()
-                    ? 'bg-[#D1D5DB] border-[#9CA3AF] cursor-not-allowed'
-                    : checked && !isCorrect
-                    ? 'bg-[#FF4B4B] hover:bg-[#ff5e5e] border-[#D93838]'
-                    : 'bg-[#58CC02] hover:bg-[#61e002] border-[#46A302]'
-                }`}
-              >
-                {checked ? 'Tiếp tục' : 'Kiểm tra'}
-              </button>
+                  <button
+                    type="button"
+                    disabled={!checked && !isAnswerReady()}
+                    onClick={checked ? handleContinue : handleCheck}
+                    className={`btn-3d w-full sm:w-auto sm:min-w-[160px] min-h-[52px] py-3.5 px-6 rounded-2xl font-black text-base text-white border-b-4 active:border-b-0 ${
+                      !checked && !isAnswerReady()
+                        ? 'bg-[#D1D5DB] border-[#9CA3AF] cursor-not-allowed'
+                        : checked && !isCorrect
+                        ? 'bg-[#FF4B4B] hover:bg-[#ff5e5e] border-[#D93838]'
+                        : 'bg-[#58CC02] hover:bg-[#61e002] border-[#46A302]'
+                    }`}
+                  >
+                    {checked ? 'Tiếp tục' : 'Kiểm tra'}
+                  </button>
+                </>
+              )}
             </div>
           </footer>
         )}

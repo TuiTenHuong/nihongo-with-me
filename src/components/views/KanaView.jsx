@@ -4,7 +4,10 @@ import {
   Sparkles,
   ChevronLeft,
   ChevronRight,
-  Globe
+  Globe,
+  LifeBuoy,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
 import { KANA_DATA } from '../../data/index.js';
 import { useApp } from '../../context/AppContext.jsx';
@@ -12,7 +15,7 @@ import AudioButtons from '../common/AudioButtons.jsx';
 import KanaCanvasPad from '../write/KanaCanvasPad.jsx';
 
 export default function KanaView({ preselect }) {
-  const { progress, speak, sfx } = useApp();
+  const { progress, toggleSound, openCheatSheet, speak, sfx } = useApp();
 
   const initialScript =
     preselect?.script ||
@@ -81,9 +84,34 @@ export default function KanaView({ preselect }) {
             Tập viết (Write) • 46 chữ
           </h1>
         </div>
-        <span className="text-[11px] font-black bg-[#FEF9C3] text-[#854D0E] px-2.5 py-1 rounded-full shrink-0">
-          {script === 'hiragana' ? 'Hiragana' : 'Katakana'}
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              sfx.click();
+              openCheatSheet();
+            }}
+            className="hidden md:inline-flex items-center gap-1 text-[11px] font-black text-[#0369A1] bg-[#E0F2FE] hover:bg-[#bae6fd] px-2.5 py-1 rounded-full transition-colors"
+          >
+            <LifeBuoy className="w-3.5 h-3.5" />
+            Phao giao tiếp
+          </button>
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-label="Bật/tắt hiệu ứng âm thanh"
+            className="hidden md:inline-flex w-7 h-7 rounded-full items-center justify-center bg-[#F3F4F6] hover:bg-[#E5E7EB]"
+          >
+            {progress.soundEnabled ? (
+              <Volume2 className="w-3.5 h-3.5 text-[#58CC02]" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5 text-[#9CA3AF]" />
+            )}
+          </button>
+          <span className="text-[11px] font-black bg-[#FEF9C3] text-[#854D0E] px-2.5 py-1 rounded-full shrink-0">
+            {script === 'hiragana' ? 'Hiragana' : 'Katakana'}
+          </span>
+        </div>
       </div>
 
       <div className="p-4 sm:p-6 pb-28 md:pb-12 space-y-5 overflow-x-hidden">

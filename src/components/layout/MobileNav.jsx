@@ -1,50 +1,73 @@
 import React from 'react';
-import { Flame, Zap, BookMarked } from 'lucide-react';
+import { Flame, Zap, BookMarked, LifeBuoy, Volume2, VolumeX } from 'lucide-react';
 import { NAV_ITEMS } from './LeftSidebar.jsx';
 import DisplayModeToggle from '../common/DisplayModeToggle.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 
 export function MobileTopBar({ onOpenCourseModal }) {
-  const { progress } = useApp();
+  const { progress, toggleSound, openCheatSheet, sfx } = useApp();
 
   return (
-    <header className="md:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E5E7EB] px-3 pt-2 pb-2 shadow-sm flex flex-col gap-2">
-      {/* Row 1: Compact brand + Streak/XP + Chuyển khóa học */}
-      <div className="flex items-center justify-between gap-2 min-w-0">
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className="relative inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#FFFDF5] border-2 border-[#5C4033]">
+    <header className="md:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E5E7EB] px-2.5 pt-2 pb-2 shadow-sm flex flex-col gap-2">
+      {/* Row 1: Compact brand + Streak/XP + Sound + Cheat Sheet + Chuyển khóa học */}
+      <div className="flex items-center justify-between gap-1.5 min-w-0">
+        <div className="flex items-center gap-1 shrink-0">
+          <span className="relative inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#FFFDF5] border-2 border-[#5C4033]">
             <span className="absolute -top-1.5 w-2.5 h-2 rounded-full bg-[#FF9600] border border-[#5C4033]" />
-            <span className="text-[9px] font-black text-[#5C4033]">•‿•</span>
+            <span className="text-[8px] font-black text-[#5C4033]">•‿•</span>
           </span>
-          <span className="text-base font-black tracking-tight text-[#5C4033]">
+          <span className="text-sm font-black tracking-tight text-[#5C4033]">
             Mochi<span className="text-[#58CC02]">Go</span>
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center gap-1 min-w-0">
           <div
-            className="flex items-center gap-0.5 bg-[#FFF7ED] border border-[#FED7AA] px-2 py-1 rounded-full text-xs font-black text-[#EA580C] shrink-0"
+            className="flex items-center gap-0.5 bg-[#FFF7ED] border border-[#FED7AA] px-1.5 py-1 rounded-full text-[11px] font-black text-[#EA580C] shrink-0"
             title="Chuỗi ngày học liên tiếp"
           >
-            <Flame className="w-3.5 h-3.5 fill-[#FB923C]" />
+            <Flame className="w-3 h-3 fill-[#FB923C]" />
             <span>{progress.streak}</span>
           </div>
           <div
-            className="flex items-center gap-0.5 bg-[#FEFCE8] border border-[#FEF08A] px-2 py-1 rounded-full text-xs font-black text-[#CA8A04] shrink-0"
+            className="flex items-center gap-0.5 bg-[#FEFCE8] border border-[#FEF08A] px-1.5 py-1 rounded-full text-[11px] font-black text-[#CA8A04] shrink-0"
             title="Tổng điểm kinh nghiệm XP"
           >
-            <Zap className="w-3.5 h-3.5 fill-[#FACC15]" />
+            <Zap className="w-3 h-3 fill-[#FACC15]" />
             <span>{progress.xp}</span>
           </div>
           <button
             type="button"
+            onClick={toggleSound}
+            aria-label={progress.soundEnabled ? 'Tắt hiệu ứng âm thanh' : 'Bật hiệu ứng âm thanh'}
+            className="w-7 h-7 rounded-full bg-[#F3F4F6] border border-[#E5E7EB] flex items-center justify-center shrink-0"
+          >
+            {progress.soundEnabled ? (
+              <Volume2 className="w-3.5 h-3.5 text-[#58CC02]" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5 text-[#9CA3AF]" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              sfx.click();
+              openCheatSheet();
+            }}
+            aria-label="Mở Phao giao tiếp 30 giây"
+            className="btn-3d bg-[#E0F2FE] border border-[#7DD3FC] border-b-2 text-[#0369A1] px-1.5 py-1 rounded-lg text-[10px] font-black flex items-center gap-0.5 shrink-0"
+          >
+            <LifeBuoy className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Phao</span>
+          </button>
+          <button
+            type="button"
             onClick={onOpenCourseModal}
             aria-label="Chuyển khóa học"
-            className="btn-3d-orange px-2.5 py-1.5 text-[11px] flex items-center gap-1 rounded-xl shrink-0 whitespace-nowrap"
+            className="btn-3d-orange px-2 py-1 text-[10px] flex items-center gap-1 rounded-lg shrink-0 whitespace-nowrap"
           >
-            <BookMarked className="w-3.5 h-3.5 shrink-0" />
-            <span className="sm:hidden">Đổi khóa</span>
-            <span className="hidden sm:inline">Chuyển khóa học</span>
+            <BookMarked className="w-3 h-3 shrink-0" />
+            <span>Khóa</span>
           </button>
         </div>
       </div>

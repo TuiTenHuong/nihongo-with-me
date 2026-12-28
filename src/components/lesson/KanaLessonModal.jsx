@@ -2,22 +2,28 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Volume2,
+  VolumeX,
   Turtle,
   Sparkles,
   CheckCircle2,
   XCircle,
-  Zap,
   PenTool,
-  Globe
+  Globe,
+  Flame
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import GardenBackground from '../artwork/GardenBackground.jsx';
 import MochiMascot from '../artwork/MochiMascot.jsx';
 import KanaMnemonicArt from '../artwork/KanaMnemonicArt.jsx';
 import AudioButtons from '../common/AudioButtons.jsx';
+import LessonCompleteScreen from './LessonCompleteScreen.jsx';
 import { useApp } from '../../context/AppContext.jsx';
+import { getTodayKey } from '../../utils/storage.js';
 
 export default function KanaLessonModal({ lesson, onClose, onGoToWrite }) {
-  const { speak, activeSpeakingId, completeLesson, sfx } = useApp();
+  const { progress, toggleSound, speak, activeSpeakingId, completeLesson, sfx } = useApp();
+  const startTimeRef = React.useRef(Date.now());
+  const wasFirstTodayRef = React.useRef(progress.lastStudyDate !== getTodayKey());
 
   const initialQueue = useMemo(() => {
     if (!lesson) return [];
@@ -34,6 +40,9 @@ export default function KanaLessonModal({ lesson, onClose, onGoToWrite }) {
   const [checked, setChecked] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [completedCount, setCompletedCount] = useState(0);
+  const [mistakes, setMistakes] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [finished, setFinished] = useState(false);
 
   const currentStep = queue[stepIdx];
@@ -66,9 +75,13 @@ export default function KanaLessonModal({ lesson, onClose, onGoToWrite }) {
     setChecked(true);
     setIsCorrect(right);
     if (right) {
-      sfx.correct();
+      const nextCombo = combo + 1;
+      setCombo(nextCombo);
+      sfx.correct(nextCombo);
       setCompletedCount((c) => Math.min(totalBase, c + 1));
     } else {
+      setCombo(0);
+      setMistakes((m) => m + 1);
       sfx.wrong();
       setQueue((prev) => [
         ...prev,
@@ -85,6 +98,8 @@ export default function KanaLessonModal({ lesson, onClose, onGoToWrite }) {
   const handleContinue = () => {
     sfx.click();
     if (stepIdx + 1 >= queue.length) {
+      const elapsed = Math.max(5, Math.round((Date.now() - startTimeRef.current) / 1000));
+      setElapsedSeconds(elapsed);
       completeLesson(lesson.id, lesson.xp || 15, []);
       sfx.complete();
       setFinished(true);
@@ -120,6 +135,34 @@ export default function KanaLessonModal({ lesson, onClose, onGoToWrite }) {
               <span className="absolute top-0.5 left-2 right-2 h-1 bg-white/35 rounded-full" />
             </div>
           </div>
+
+          <AnimatePresence>
+            {!finished && combo >= 2 && (
+              <motion.span
+                key={combo}
+                initial={{ scale: 0.7, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.7, opacity: 0 }}
+                className="inline-flex items-center gap-0.5 bg-[#FFF4B8] border border-[#F5C518] text-[#B45309] text-[11px] font-black px-2 py-0.5 rounded-full shrink-0"
+              >
+                <Flame className="w-3.5 h-3.5 fill-[#FF9600] text-[#EA580C]" />
+                {combo}x
+              </motion.span>
+            )}
+          </AnimatePresence>
+
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-label="Bật/tắt hiệu ứng âm thanh"
+            className="w-8 h-8 rounded-full hover:bg-[#F3F4F6] flex items-center justify-center text-[#6B7280] shrink-0"
+          >
+            {progress.soundEnabled ? (
+              <Volume2 className="w-4 h-4 text-[#58CC02]" />
+            ) : (
+              <VolumeX className="w-4 h-4 text-[#9CA3AF]" />
+            )}
+          </button>
 
           <span className="text-[11px] font-black uppercase px-2.5 py-1 rounded-full bg-[#FEF9C3] text-[#854D0E] shrink-0">
             {isKatakana ? 'Katakana' : 'Hiragana'}
@@ -394,50 +437,56 @@ export default function KanaLessonModal({ lesson, onClose, onGoToWrite }) {
 
           {/* Completion Screen */}
           {finished && (
-            <div className="animate-pop w-full max-w-md text-center py-4">
-              <div className="flex justify-center animate-float">
-                <MochiMascot mood="cheer" size={120} />
-              </div>
-              <div className="inline-flex items-center gap-1.5 mt-2 bg-[#FEFCE8] border border-[#FEF08A] text-[#CA8A04] text-sm font-black px-4 py-1.5 rounded-full">
-                <Zap className="w-4 h-4 fill-[#FACC15]" /> +{lesson.xp || 15} XP
-              </div>
-              <h2 className="text-2xl font-black text-[#3C3C3C] mt-3">
-                Đã thuộc nhóm {lesson.shortLabel}!
-              </h2>
-
-              <div className="flex justify-center gap-3 mt-5">
+            <LessonCompleteScreen
+              title={`Đã thuộc nhóm ${lesson.shortLabel}!`}
+              subtitle={`Bảng chữ cái ${isKatakana ? 'Katakana' : 'Hiragana'}`}
+              xpEarned={lesson.xp || 15}
+              accuracyPct={
+                mistakes === 0
+                  ? 100
+                  : Math.max(
+                      40,
+                      Math.round(((Math.max(1, totalBase - 1) - mistakes) / Math.max(1, totalBase - 1)) * 100)
+                    )
+              }
+              elapsedSeconds={elapsedSeconds}
+              streak={progress.streak}
+              isFirstLessonToday={wasFirstTodayRef.current}
+              actions={
+                <div className="flex flex-col gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onGoToWrite?.(lesson.script, lesson.chars[0].char);
+                      onClose();
+                    }}
+                    className="btn-3d-orange w-full py-3.5 text-sm flex items-center justify-center gap-2"
+                  >
+                    <PenTool className="w-4 h-4" />
+                    Tập viết ngay {lesson.shortLabel} trên Canvas
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="btn-3d-green w-full py-3.5 text-base"
+                  >
+                    Quay về lộ trình
+                  </button>
+                </div>
+              }
+            >
+              <div className="flex flex-wrap justify-center gap-2.5 mt-5">
                 {lesson.chars.map((c) => (
                   <div
                     key={c.char}
-                    className="w-20 rounded-2xl bg-[#FFE680] border-b-4 border-[#F5C518] p-2.5 flex flex-col items-center"
+                    className="w-16 sm:w-20 rounded-2xl bg-[#FFE680] border-b-4 border-[#F5C518] p-2.5 flex flex-col items-center"
                   >
                     <span className="text-3xl font-black text-[#5C4033]">{c.char}</span>
                     <span className="text-xs font-extrabold text-[#78350F]">{c.romaji}</span>
                   </div>
                 ))}
               </div>
-
-              <div className="flex flex-col gap-2.5 mt-6">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onGoToWrite?.(lesson.script, lesson.chars[0].char);
-                    onClose();
-                  }}
-                  className="btn-3d-orange w-full py-3.5 text-sm flex items-center justify-center gap-2"
-                >
-                  <PenTool className="w-4 h-4" />
-                  Tập viết ngay {lesson.shortLabel} trên Canvas
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="btn-3d-green w-full py-3.5 text-base"
-                >
-                  Quay về lộ trình
-                </button>
-              </div>
-            </div>
+            </LessonCompleteScreen>
           )}
         </main>
 

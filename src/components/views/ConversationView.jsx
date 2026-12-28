@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MessageCircle, Headphones, ArrowLeft } from 'lucide-react';
+import { MessageCircle, Headphones, ArrowLeft, LifeBuoy, Volume2, VolumeX } from 'lucide-react';
 import { CONVERSATIONS } from '../../data/index.js';
 import { useApp } from '../../context/AppContext.jsx';
 import DisplayModeToggle from '../common/DisplayModeToggle.jsx';
@@ -16,7 +16,7 @@ const LEVEL_FILTERS = [
 ];
 
 export default function ConversationView() {
-  const { sfx } = useApp();
+  const { progress, toggleSound, openCheatSheet, sfx } = useApp();
   const [levelFilter, setLevelFilter] = useState('all');
   const [activeConvId, setActiveConvId] = useState(CONVERSATIONS[0]?.id || 'conv-1');
   const [mode, setMode] = useState('chat'); // 'chat' | 'shadowing'
@@ -47,9 +47,34 @@ export default function ConversationView() {
               Phòng luyện phản xạ & nói
             </h1>
           </div>
-          <span className="text-[11px] font-black bg-[#DCFCE7] text-[#15803D] px-2.5 py-1 rounded-full shrink-0">
-            Mic ja-JP
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                openCheatSheet();
+              }}
+              className="hidden md:inline-flex items-center gap-1 text-[11px] font-black text-[#0369A1] bg-[#E0F2FE] hover:bg-[#bae6fd] px-2.5 py-1 rounded-full transition-colors"
+            >
+              <LifeBuoy className="w-3.5 h-3.5" />
+              Phao giao tiếp
+            </button>
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-label="Bật/tắt hiệu ứng âm thanh"
+              className="hidden md:inline-flex w-7 h-7 rounded-full items-center justify-center bg-[#F3F4F6] hover:bg-[#E5E7EB]"
+            >
+              {progress.soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-[#58CC02]" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-[#9CA3AF]" />
+              )}
+            </button>
+            <span className="text-[11px] font-black bg-[#DCFCE7] text-[#15803D] px-2.5 py-1 rounded-full shrink-0">
+              Mic Pro
+            </span>
+          </div>
         </div>
         <div className="hidden md:block">
           <DisplayModeToggle />

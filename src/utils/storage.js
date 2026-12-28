@@ -28,6 +28,7 @@ export const DEFAULT_PROGRESS = {
   masteredPhraseIds: [],
   wrongPhraseIds: [],
   srsRecords: {},
+  claimedChests: [],
   soundEnabled: true
 };
 
@@ -78,6 +79,9 @@ export function loadProgress() {
         parsed.srsRecords && typeof parsed.srsRecords === 'object' && !Array.isArray(parsed.srsRecords)
           ? parsed.srsRecords
           : {},
+      claimedChests: Array.isArray(parsed.claimedChests)
+        ? [...new Set(parsed.claimedChests.filter((id) => typeof id === 'string'))]
+        : [],
       xp: Number.isFinite(parsed.xp) ? Math.max(0, parsed.xp) : 0,
       dailyGoal: Number.isFinite(parsed.dailyGoal) ? Math.max(10, parsed.dailyGoal) : 50,
       dailyXp,
@@ -193,6 +197,21 @@ export function updatePhraseSrs(state, phraseId, rating) {
   };
 }
 
+export function recordChestClaim(state, chestId, xpReward = 50) {
+  if (!chestId) return state;
+  const claimedChests = Array.isArray(state.claimedChests) ? state.claimedChests : [];
+  if (claimedChests.includes(chestId)) return state;
+  const today = getTodayKey();
+  return {
+    ...state,
+    claimedChests: [...claimedChests, chestId],
+    xp: state.xp + xpReward,
+    dailyXp: (state.lastStudyDate === today ? state.dailyXp : 0) + xpReward,
+    streak: computeUpdatedStreak(state),
+    lastStudyDate: today
+  };
+}
+
 export function exportProgressJson(state) {
   const payload = {
     app: 'MochiGo',
@@ -253,6 +272,9 @@ export function parseImportedProgress(rawText) {
       data.srsRecords && typeof data.srsRecords === 'object' && !Array.isArray(data.srsRecords)
         ? data.srsRecords
         : {},
+    claimedChests: Array.isArray(data.claimedChests)
+      ? [...new Set(data.claimedChests.filter((id) => typeof id === 'string'))]
+      : [],
     soundEnabled: typeof data.soundEnabled === 'boolean' ? data.soundEnabled : true
   };
 }

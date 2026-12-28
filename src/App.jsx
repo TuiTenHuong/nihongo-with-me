@@ -10,9 +10,12 @@ import KanaView from './components/views/KanaView.jsx';
 import LessonModal from './components/lesson/LessonModal.jsx';
 import KanaLessonModal from './components/lesson/KanaLessonModal.jsx';
 import CourseModal from './components/modals/CourseModal.jsx';
+import CheatSheetModal from './components/modals/CheatSheetModal.jsx';
 import Toast from './components/common/Toast.jsx';
+import { useApp } from './context/AppContext.jsx';
 
 export default function App() {
+  const { cheatSheetOpen, closeCheatSheet } = useApp();
   const [activeTab, setActiveTab] = useState('learn');
   const [activeLesson, setActiveLesson] = useState(null);
   const [courseModalOpen, setCourseModalOpen] = useState(false);
@@ -86,6 +89,9 @@ export default function App() {
         onClose={() => setCourseModalOpen(false)}
         onSelectTab={setActiveTab}
       />
+
+      {/* 30-second Quick Communication Cheat Sheet */}
+      <CheatSheetModal isOpen={cheatSheetOpen} onClose={closeCheatSheet} />
     </div>
   );
 }

@@ -5,25 +5,20 @@ import {
   RotateCcw,
   ChevronLeft,
   ChevronRight,
-  Mic,
-  MicOff,
   Trophy,
-  Sparkles
+  Sparkles,
+  Subtitles
 } from 'lucide-react';
 import MochiMascot from '../artwork/MochiMascot.jsx';
 import JapaneseText from '../common/JapaneseText.jsx';
+import SpeechStudioPanel from '../speech/SpeechStudioPanel.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { speakJapanese, stopSpeaking } from '../../utils/speech.js';
-import {
-  createJapaneseRecognizer,
-  isSpeechRecognitionSupported
-} from '../../utils/speechRecognition.js';
-import { pickBestJapaneseTranscript } from '../../utils/japaneseMatch.js';
+import { fireConfetti } from '../../utils/confetti.js';
 
 export default function ShadowingMode({ conv }) {
   const { sfx, addBonusXp } = useApp();
 
-  // Extract concise drill sentences (every partner line + first natural option of every user line)
   const sentences = useMemo(() => {
     return (conv.lines || []).map((line, i) => {
       if (line.speaker === 'partner') {
@@ -55,15 +50,12 @@ export default function ShadowingMode({ conv }) {
   const [idx, setIdx] = useState(0);
   const [rate, setRate] = useState(1.0);
   const [autoAdvance, setAutoAdvance] = useState(true);
+  const [showVi, setShowVi] = useState(true);
   // phase: 'idle' | 'listening' | 'countdown' | 'repeat' | 'done'
   const [phase, setPhase] = useState('idle');
   const [countdown, setCountdown] = useState(3);
-  const [micActive, setMicActive] = useState(false);
-  const [micScore, setMicScore] = useState(null);
 
   const timersRef = useRef([]);
-  const recRef = useRef(null);
-  const micSupported = isSpeechRecognitionSupported();
 
   const clearAllTimers = () => {
     timersRef.current.forEach((t) => clearTimeout(t));
@@ -76,15 +68,9 @@ export default function ShadowingMode({ conv }) {
     setIdx(0);
     setPhase('idle');
     setCountdown(3);
-    setMicScore(null);
     return () => {
       clearAllTimers();
       stopSpeaking();
-      try {
-        recRef.current?.abort();
-      } catch {
-        // ignore
-      }
     };
   }, [conv.id]);
 
@@ -114,9 +100,9 @@ export default function ShadowingMode({ conv }) {
             setPhase('done');
             addBonusXp(15);
             sfx.complete();
+            fireConfetti();
           } else {
             setIdx((prev) => prev + 1);
-            setMicScore(null);
             setPhase('idle');
           }
         }, 3500);
@@ -131,56 +117,16 @@ export default function ShadowingMode({ conv }) {
     if (!current) return;
     clearAllTimers();
     stopSpeaking();
-    setMicScore(null);
     setPhase('listening');
 
     const started = speakJapanese(current.ja, {
       rate,
-      onEnd: () => {
-        startCountdownAndRepeat();
-      },
-      onError: () => {
-        // Still run the 3-second shadowing countdown even if TTS is unavailable
-        startCountdownAndRepeat();
-      }
+      onEnd: () => startCountdownAndRepeat(),
+      onError: () => startCountdownAndRepeat()
     });
 
     if (!started) {
       startCountdownAndRepeat();
-    }
-  };
-
-  const handleQuickMic = () => {
-    if (!micSupported || !current) return;
-    if (micActive) {
-      try {
-        recRef.current?.stop();
-      } catch {
-        // ignore
-      }
-      setMicActive(false);
-      return;
-    }
-
-    clearAllTimers();
-    stopSpeaking();
-    const rec = createJapaneseRecognizer({
-      onStart: () => setMicActive(true),
-      onResult: (primary, alts) => {
-        const best = pickBestJapaneseTranscript(alts, current.ja, current.kana);
-        setMicScore({ transcript: best.transcript || primary, ...best.result });
-        if (best.result.score >= 75) sfx.correct();
-        else sfx.click();
-      },
-      onError: () => setMicActive(false),
-      onEnd: () => setMicActive(false)
-    });
-    if (!rec) return;
-    recRef.current = rec;
-    try {
-      rec.start();
-    } catch {
-      setMicActive(false);
     }
   };
 
@@ -205,7 +151,6 @@ export default function ShadowingMode({ conv }) {
             sfx.click();
             setIdx(0);
             setPhase('idle');
-            setMicScore(null);
           }}
           className="btn-3d-green mt-5 px-6 py-3 text-sm inline-flex items-center gap-2"
         >
@@ -228,9 +173,25 @@ export default function ShadowingMode({ conv }) {
             </p>
           </div>
         </div>
-        <span className="text-xs font-black bg-white/25 px-3 py-1 rounded-full">
-          Câu {idx + 1} / {sentences.length}
-        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              sfx.click();
+              setShowVi((v) => !v);
+            }}
+            aria-pressed={showVi}
+            className={`btn-3d inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black border-b-2 ${
+              showVi ? 'bg-white text-[#0369A1] border-black/15' : 'bg-white/20 text-white border-black/15'
+            }`}
+          >
+            <Subtitles className="w-3.5 h-3.5" />
+            {showVi ? 'TV' : 'Ẩn TV'}
+          </button>
+          <span className="text-xs font-black bg-white/25 px-3 py-1 rounded-full">
+            Câu {idx + 1} / {sentences.length}
+          </span>
+        </div>
       </div>
 
       {/* Progress dots */}
@@ -288,11 +249,14 @@ export default function ShadowingMode({ conv }) {
               romaji={current.romaji}
               romajiChunked={current.romajiChunked}
               ja={current.ja}
-              preferChunked
               size="xl"
               align="center"
+              showChunkToggle
+              particleChunked
             />
-            <p className="text-sm font-extrabold text-[#15803D]">{current.vi}</p>
+            {showVi && (
+              <p className="text-sm font-extrabold text-[#15803D]">{current.vi}</p>
+            )}
             {current.pitchHint && (
               <p className="text-xs font-bold text-[#92400E] flex items-center justify-center gap-1 pt-1">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
@@ -351,28 +315,14 @@ export default function ShadowingMode({ conv }) {
             )}
           </div>
 
-          {/* Optional Mic check for Shadowing */}
-          {micSupported && (
-            <div className="flex flex-col items-center gap-2">
-              <button
-                type="button"
-                onClick={handleQuickMic}
-                className={`btn-3d px-4 py-2 rounded-2xl text-xs font-black inline-flex items-center gap-1.5 border-2 border-b-4 ${
-                  micActive
-                    ? 'bg-[#EF4444] border-[#B91C1C] text-white animate-pulse'
-                    : 'bg-white border-[#BAE6FD] text-[#0284C7]'
-                }`}
-              >
-                {micActive ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                {micActive ? 'Đang nghe... bấm để dừng' : 'Kiểm tra độ khớp bằng Mic'}
-              </button>
-              {micScore && (
-                <p className="text-xs font-black text-[#15803D]">
-                  Máy nghe: “{micScore.transcript}” • Độ khớp {micScore.score}%
-                </p>
-              )}
-            </div>
-          )}
+          {/* Speech Engine Pro Studio Check (Waveform + Self-Playback + 3-color Fuzzy) */}
+          <div className="text-left max-w-md mx-auto pt-1">
+            <SpeechStudioPanel
+              target={current}
+              idPrefix={`sh-pro-${current.id}`}
+              compact
+            />
+          </div>
 
           {/* Step navigation */}
           <div className="flex items-center justify-between pt-2 border-t border-[#F1F5F9]">
@@ -385,7 +335,6 @@ export default function ShadowingMode({ conv }) {
                 sfx.click();
                 setIdx((i) => Math.max(0, i - 1));
                 setPhase('idle');
-                setMicScore(null);
               }}
               className={`btn-3d-white px-3.5 py-2 text-xs flex items-center gap-1 ${
                 idx === 0 ? 'opacity-40 cursor-not-allowed' : ''
@@ -404,10 +353,10 @@ export default function ShadowingMode({ conv }) {
                   setPhase('done');
                   addBonusXp(15);
                   sfx.complete();
+                  fireConfetti();
                 } else {
                   setIdx((i) => i + 1);
                   setPhase('idle');
-                  setMicScore(null);
                 }
               }}
               className="btn-3d-white px-3.5 py-2 text-xs flex items-center gap-1 text-[#0284C7] border-[#BAE6FD]"

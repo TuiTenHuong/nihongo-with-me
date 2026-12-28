@@ -5,7 +5,10 @@ import {
   Zap,
   Clock,
   AlertTriangle,
-  CheckCircle2
+  CheckCircle2,
+  LifeBuoy,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
 import { ALL_PHRASES } from '../../data/index.js';
 import { useApp } from '../../context/AppContext.jsx';
@@ -23,7 +26,7 @@ import {
 } from '../../utils/srs.js';
 
 export default function ReviewView() {
-  const { progress, sfx } = useApp();
+  const { progress, toggleSound, openCheatSheet, sfx } = useApp();
   const [sessionMode, setSessionMode] = useState(null); // null | 'audio-fc' | 'reflex-5s'
   const [sessionPayload, setSessionPayload] = useState({ items: [], isStarter: false });
   const [filter, setFilter] = useState('due'); // 'due' | 'wrong' | 'learned' | 'all'
@@ -77,9 +80,34 @@ export default function ReviewView() {
               Ôn tập phản xạ SRS
             </h1>
           </div>
-          <span className="text-[11px] font-black bg-[#FFEDD5] text-[#C2410C] px-2.5 py-1 rounded-full shrink-0">
-            Phiên 3 phút
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                openCheatSheet();
+              }}
+              className="hidden md:inline-flex items-center gap-1 text-[11px] font-black text-[#0369A1] bg-[#E0F2FE] hover:bg-[#bae6fd] px-2.5 py-1 rounded-full transition-colors"
+            >
+              <LifeBuoy className="w-3.5 h-3.5" />
+              Phao giao tiếp
+            </button>
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-label="Bật/tắt hiệu ứng âm thanh"
+              className="hidden md:inline-flex w-7 h-7 rounded-full items-center justify-center bg-[#F3F4F6] hover:bg-[#E5E7EB]"
+            >
+              {progress.soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-[#58CC02]" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-[#9CA3AF]" />
+              )}
+            </button>
+            <span className="text-[11px] font-black bg-[#FFEDD5] text-[#C2410C] px-2.5 py-1 rounded-full shrink-0">
+              Phiên 3 phút
+            </span>
+          </div>
         </div>
         <div className="hidden md:block">
           <DisplayModeToggle />

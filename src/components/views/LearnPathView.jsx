@@ -1,12 +1,24 @@
 import React, { useState } from 'react';
-import { BookOpenText, FastForward, Lock, PenTool, Check, BookMarked } from 'lucide-react';
+import {
+  BookOpenText,
+  FastForward,
+  Lock,
+  PenTool,
+  Check,
+  BookMarked,
+  LifeBuoy,
+  Volume2,
+  VolumeX
+} from 'lucide-react';
 import { COURSES, KANA_COURSES, LESSONS_BY_ID } from '../../data/index.js';
 import { useApp } from '../../context/AppContext.jsx';
 import DisplayModeToggle from '../common/DisplayModeToggle.jsx';
 import MochiMascot from '../artwork/MochiMascot.jsx';
 import { PathNodeIcon } from '../artwork/PathIcons.jsx';
+import TreasureChestNode from '../artwork/TreasureChestNode.jsx';
 import PartGuideModal from '../modals/PartGuideModal.jsx';
 import JumpModal from '../modals/JumpModal.jsx';
+import { fireChestConfetti } from '../../utils/confetti.js';
 
 // Winding S-curve horizontal offsets kept safe for narrow mobile screens (360px+)
 const OFFSETS = [0, 36, 52, 22, -26, -44];
@@ -16,7 +28,14 @@ export default function LearnPathView({
   onOpenCourseModal,
   onGoToWrite
 }) {
-  const { progress, sfx } = useApp();
+  const {
+    progress,
+    claimTreasureChest,
+    toggleSound,
+    openCheatSheet,
+    showToast,
+    sfx
+  } = useApp();
   const [guidePart, setGuidePart] = useState(null);
   const [jumpPart, setJumpPart] = useState(null);
 
@@ -27,6 +46,8 @@ export default function LearnPathView({
   const allParts = isKanaCourse
     ? KANA_COURSES[activeCourseId].parts
     : COURSES[0].parts;
+
+  const claimedSet = new Set(progress.claimedChests || []);
 
   // Determine first uncompleted lesson across unlocked parts
   let firstActiveLessonId = null;
@@ -42,6 +63,27 @@ export default function LearnPathView({
     if (firstActiveLessonId) break;
   }
 
+  const handleOpenChest = (e, chestId, status, remainingCount) => {
+    if (status === 'claimed') return;
+    if (status === 'locked') {
+      sfx.click();
+      showToast(
+        `Hoàn thành thêm ${remainingCount} bài học nữa để mở rương +50 XP nhé!`,
+        'warning'
+      );
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const origin = {
+      x: (rect.left + rect.width / 2) / Math.max(1, window.innerWidth),
+      y: (rect.top + rect.height / 2) / Math.max(1, window.innerHeight)
+    };
+    sfx.chestOpen();
+    fireChestConfetti(origin);
+    claimTreasureChest(chestId, 50);
+    showToast('Chúc mừng! Bạn mở rương nhận được +50 XP! 🎁', 'success');
+  };
+
   return (
     <div className="flex flex-col min-h-full">
       {/* Sticky top header */}
@@ -56,20 +98,47 @@ export default function LearnPathView({
             </h1>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              sfx.click();
-              onOpenCourseModal?.();
-            }}
-            className="text-[11px] font-black text-[#B45309] bg-[#FFF4B8] hover:bg-[#ffe999] px-2.5 py-1 rounded-full shrink-0 inline-flex items-center gap-1 transition-colors"
-          >
-            <BookMarked className="w-3.5 h-3.5" />
-            {isKanaCourse ? 'Đổi khóa' : '3 khóa học'}
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                openCheatSheet();
+              }}
+              className="hidden md:inline-flex items-center gap-1 text-[11px] font-black text-[#0369A1] bg-[#E0F2FE] hover:bg-[#bae6fd] px-2.5 py-1 rounded-full transition-colors"
+              title="Mở Phao giao tiếp 30 giây"
+            >
+              <LifeBuoy className="w-3.5 h-3.5" />
+              Phao giao tiếp
+            </button>
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-label="Bật/tắt hiệu ứng âm thanh"
+              className="hidden md:inline-flex w-7 h-7 rounded-full items-center justify-center bg-[#F3F4F6] hover:bg-[#E5E7EB] transition-colors"
+              title={progress.soundEnabled ? 'Tắt hiệu ứng âm thanh' : 'Bật hiệu ứng âm thanh'}
+            >
+              {progress.soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-[#58CC02]" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-[#9CA3AF]" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                onOpenCourseModal?.();
+              }}
+              className="text-[11px] font-black text-[#B45309] bg-[#FFF4B8] hover:bg-[#ffe999] px-2.5 py-1 rounded-full shrink-0 inline-flex items-center gap-1 transition-colors"
+            >
+              <BookMarked className="w-3.5 h-3.5" />
+              {isKanaCourse ? 'Đổi khóa' : '3 khóa học'}
+            </button>
+          </div>
         </div>
 
-        {/* Context Bar: DisplayModeToggle for Communication course, quick Write link for Kana courses */}
+        {/* Context Bar */}
         {isKanaCourse ? (
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-bold text-[#78716C]">
@@ -149,7 +218,6 @@ export default function LearnPathView({
                   </p>
                 </div>
 
-                {/* Guidebook button (for Communication course) or Write shortcut (for Kana) */}
                 {!isKanaCourse ? (
                   <button
                     type="button"
@@ -207,7 +275,7 @@ export default function LearnPathView({
                 </div>
               )}
 
-              {/* Winding 3D Circular Lesson Nodes */}
+              {/* Winding 3D Circular Lesson Nodes + Treasure Chest after every 3 lessons */}
               <div className="relative w-full max-w-[360px] flex flex-col items-center gap-6 mt-7">
                 {pIdx === 0 && (
                   <div className="hidden sm:block absolute left-0 top-[92px] animate-float pointer-events-none">
@@ -254,59 +322,90 @@ export default function LearnPathView({
                         : 'bg-[#58CC02]/90 hover:bg-[#58CC02] border-[#46A302] text-white'
                       : 'bg-[#E5E7EB] border-[#CBD5E1] cursor-pointer';
 
+                  // Check if a Treasure Chest goes directly after this lesson (every 3 lessons)
+                  const showChest = (idx + 1) % 3 === 0;
+                  const groupIds = showChest ? part.lessonIds.slice(idx - 2, idx + 1) : [];
+                  const doneInGroup = showChest
+                    ? groupIds.filter((gid) => progress.completedLessons.includes(gid)).length
+                    : 0;
+                  const chestId = `chest-${activeCourseId}-p${part.number}-g${Math.floor(idx / 3) + 1}`;
+                  const chestStatus = claimedSet.has(chestId)
+                    ? 'claimed'
+                    : isUnlocked && doneInGroup === groupIds.length
+                    ? 'ready'
+                    : 'locked';
+
                   return (
-                    <div
-                      key={lid}
-                      className="flex flex-col items-center relative"
-                      style={{ transform: `translateX(${offset}px)` }}
-                    >
-                      {isActive && (
-                        <div className="animate-bounce-soft bg-[#58CC02] text-white text-[11px] font-black px-3 py-1 rounded-xl shadow-md mb-2 whitespace-nowrap relative">
-                          Bắt đầu! {lesson.shortLabel}
-                          <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-[#58CC02] rotate-45" />
+                    <React.Fragment key={lid}>
+                      <div
+                        className="flex flex-col items-center relative"
+                        style={{ transform: `translateX(${offset}px)` }}
+                      >
+                        {isActive && (
+                          <div className="animate-bounce-soft bg-[#58CC02] text-white text-[11px] font-black px-3 py-1 rounded-xl shadow-md mb-2 whitespace-nowrap relative">
+                            Bắt đầu! {lesson.shortLabel}
+                            <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-[#58CC02] rotate-45" />
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.click();
+                            if (!isUnlocked) {
+                              setJumpPart(part);
+                            } else {
+                              onOpenLesson(lesson);
+                            }
+                          }}
+                          aria-label={`${lesson.title} (${
+                            completed ? 'Đã hoàn thành' : isUnlocked ? 'Mở bài học' : 'Đang khóa'
+                          })`}
+                          className={`btn-3d w-[72px] h-[72px] rounded-full border-b-[6px] active:border-b-2 flex items-center justify-center shadow-md transition-transform hover:scale-105 ${nodeColorClass}`}
+                        >
+                          {lesson.kind === 'kana' ? (
+                            completed ? (
+                              <Check className="w-8 h-8 stroke-[3.5]" />
+                            ) : (
+                              <span className="text-3xl font-black leading-none">
+                                {lesson.leadChar}
+                              </span>
+                            )
+                          ) : (
+                            <PathNodeIcon icon={lesson.icon} status={status} />
+                          )}
+                        </button>
+
+                        <span
+                          className={`mt-1.5 text-[11px] font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap ${
+                            completed
+                              ? 'text-[#B45309] bg-[#FEF9C3]'
+                              : isUnlocked
+                              ? 'text-[#4B5563] bg-white/90'
+                              : 'text-[#9CA3AF]'
+                          }`}
+                        >
+                          {lesson.shortLabel}
+                        </span>
+                      </div>
+
+                      {showChest && (
+                        <div style={{ transform: `translateX(${Math.round(offset * -0.4)}px)` }}>
+                          <TreasureChestNode
+                            status={chestStatus}
+                            xpReward={50}
+                            onClick={(e) =>
+                              handleOpenChest(
+                                e,
+                                chestId,
+                                chestStatus,
+                                groupIds.length - doneInGroup
+                              )
+                            }
+                          />
                         </div>
                       )}
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          sfx.click();
-                          if (!isUnlocked) {
-                            setJumpPart(part);
-                          } else {
-                            onOpenLesson(lesson);
-                          }
-                        }}
-                        aria-label={`${lesson.title} (${
-                          completed ? 'Đã hoàn thành' : isUnlocked ? 'Mở bài học' : 'Đang khóa'
-                        })`}
-                        className={`btn-3d w-[72px] h-[72px] rounded-full border-b-[6px] active:border-b-2 flex items-center justify-center shadow-md transition-transform hover:scale-105 ${nodeColorClass}`}
-                      >
-                        {lesson.kind === 'kana' ? (
-                          completed ? (
-                            <Check className="w-8 h-8 stroke-[3.5]" />
-                          ) : (
-                            <span className="text-3xl font-black leading-none">
-                              {lesson.leadChar}
-                            </span>
-                          )
-                        ) : (
-                          <PathNodeIcon icon={lesson.icon} status={status} />
-                        )}
-                      </button>
-
-                      <span
-                        className={`mt-1.5 text-[11px] font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap ${
-                          completed
-                            ? 'text-[#B45309] bg-[#FEF9C3]'
-                            : isUnlocked
-                            ? 'text-[#4B5563] bg-white/90'
-                            : 'text-[#9CA3AF]'
-                        }`}
-                      >
-                        {lesson.kind === 'kana' ? lesson.shortLabel : lesson.shortLabel}
-                      </span>
-                    </div>
+                    </React.Fragment>
                   );
                 })}
               </div>

@@ -87,3 +87,21 @@
 .pb-lesson-safe {
   padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
+
+/* Respect user reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body {
+    scroll-behavior: auto;
+  }
+
+  .animate-float,
+  .animate-wiggle,
+  .animate-bounce-soft,
+  .animate-pulse,
+  .animate-ping,
+  .animate-shake,
+  .animate-pop {
+    animation: none !important;
+  }
+}

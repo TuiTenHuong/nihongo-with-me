@@ -4,6 +4,7 @@ import {
   getTodayKey,
   loadProgress,
   parseImportedProgress,
+  recordChestClaim,
   recordLessonCompletion,
   recordMistakePhrases,
   updatePhraseSrs,
@@ -11,13 +12,23 @@ import {
   computeUpdatedStreak
 } from '../utils/storage.js';
 import { initSpeechVoices, speakJapanese } from '../utils/speech.js';
-import { playClick, playComplete, playCorrect, playGo, playTick, playWrong } from '../utils/soundFx.js';
+import {
+  playChestOpen,
+  playClick,
+  playComboCorrect,
+  playComplete,
+  playGo,
+  playMissionCheck,
+  playTick,
+  playWrong
+} from '../utils/soundFx.js';
 
 const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
   const [progress, setProgress] = useState(() => loadProgress());
   const [activeSpeakingId, setActiveSpeakingId] = useState(null);
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
@@ -94,15 +105,21 @@ export function AppProvider({ children }) {
     });
   }, []);
 
+  const claimTreasureChest = useCallback((chestId, xpReward = 50) => {
+    setProgress((prev) => recordChestClaim(prev, chestId, xpReward));
+  }, []);
+
   const toggleSound = useCallback(() => {
     setProgress((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
   }, []);
 
   const sfx = {
     click: () => progress.soundEnabled && playClick(),
-    correct: () => progress.soundEnabled && playCorrect(),
+    correct: (combo = 1) => progress.soundEnabled && playComboCorrect(combo),
     wrong: () => progress.soundEnabled && playWrong(),
     complete: () => progress.soundEnabled && playComplete(),
+    chestOpen: () => progress.soundEnabled && playChestOpen(),
+    missionCheck: () => progress.soundEnabled && playMissionCheck(),
     tick: () => progress.soundEnabled && playTick(),
     go: () => progress.soundEnabled && playGo()
   };
@@ -155,6 +172,11 @@ export function AppProvider({ children }) {
         ratePhraseSrs,
         unlockPart,
         addBonusXp,
+        claimTreasureChest,
+        cheatSheetOpen,
+        setCheatSheetOpen,
+        openCheatSheet: () => setCheatSheetOpen(true),
+        closeCheatSheet: () => setCheatSheetOpen(false),
         toggleSound,
         sfx,
         speak,
