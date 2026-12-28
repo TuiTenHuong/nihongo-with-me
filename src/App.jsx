@@ -11,19 +11,42 @@ import LessonModal from './components/lesson/LessonModal.jsx';
 import KanaLessonModal from './components/lesson/KanaLessonModal.jsx';
 import CourseModal from './components/modals/CourseModal.jsx';
 import CheatSheetModal from './components/modals/CheatSheetModal.jsx';
+import NicknameModal from './components/onboarding/NicknameModal.jsx';
+import ContextualTour from './components/onboarding/ContextualTour.jsx';
 import Toast from './components/common/Toast.jsx';
 import { useApp } from './context/AppContext.jsx';
+import { ALL_LESSONS } from './data/index.js';
 
 export default function App() {
-  const { cheatSheetOpen, closeCheatSheet } = useApp();
+  const { progress, cheatSheetOpen, closeCheatSheet } = useApp();
   const [activeTab, setActiveTab] = useState('learn');
   const [activeLesson, setActiveLesson] = useState(null);
   const [courseModalOpen, setCourseModalOpen] = useState(false);
+  const [editNicknameOpen, setEditNicknameOpen] = useState(false);
   const [writePreselect, setWritePreselect] = useState(null);
+  const [reviewLaunchMode, setReviewLaunchMode] = useState(null);
 
   const handleGoToWrite = (script = 'hiragana', char = null) => {
     setWritePreselect({ script, char, ts: Date.now() });
     setActiveTab('kana');
+  };
+
+  const handleOpenReviewMode = (mode) => {
+    setReviewLaunchMode(mode);
+    setActiveTab('review');
+  };
+
+  const handleContinueLearning = () => {
+    const nextLesson =
+      ALL_LESSONS.find(
+        (l) =>
+          progress.unlockedParts.includes(l.part) &&
+          !progress.completedLessons.includes(l.id)
+      ) || ALL_LESSONS[0];
+    setActiveTab('learn');
+    if (nextLesson) {
+      setActiveLesson(nextLesson);
+    }
   };
 
   return (
@@ -34,7 +57,7 @@ export default function App() {
       {/* Global Toast notifications */}
       <Toast />
 
-      {/* Mobile Top Header (< 768px): Brand + Streak/XP + Chuyển khóa học + Display Mode Toggle */}
+      {/* Mobile Top Header (< 768px) */}
       <MobileTopBar onOpenCourseModal={() => setCourseModalOpen(true)} />
 
       {/* Responsive 3-column desktop/tablet grid (>= 768px) */}
@@ -49,15 +72,25 @@ export default function App() {
               onOpenLesson={(lesson) => setActiveLesson(lesson)}
               onOpenCourseModal={() => setCourseModalOpen(true)}
               onGoToWrite={handleGoToWrite}
+              onOpenReviewMode={handleOpenReviewMode}
             />
           )}
           {activeTab === 'conversation' && <ConversationView />}
-          {activeTab === 'review' && <ReviewView />}
+          {activeTab === 'review' && (
+            <ReviewView
+              initialMode={reviewLaunchMode}
+              onClearInitialMode={() => setReviewLaunchMode(null)}
+              onContinueLearning={handleContinueLearning}
+            />
+          )}
           {activeTab === 'kana' && <KanaView preselect={writePreselect} />}
         </main>
 
         {/* Right Course + Stats Column (>= 768px) */}
-        <RightSidebar onOpenCourseModal={() => setCourseModalOpen(true)} />
+        <RightSidebar
+          onOpenCourseModal={() => setCourseModalOpen(true)}
+          onEditNickname={() => setEditNicknameOpen(true)}
+        />
       </div>
 
       {/* Mobile Fixed Bottom Navigation Bar (< 768px, hidden while inside a lesson modal) */}
@@ -65,7 +98,7 @@ export default function App() {
         <MobileBottomNav activeTab={activeTab} onChangeTab={setActiveTab} />
       )}
 
-      {/* Fullscreen Interactive Lesson Modal (Communication OR Kana 3-letter lesson) */}
+      {/* Fullscreen Interactive Lesson Modal */}
       {activeLesson && activeLesson.kind === 'kana' && (
         <KanaLessonModal
           key={activeLesson.id}
@@ -83,7 +116,7 @@ export default function App() {
         />
       )}
 
-      {/* Course Switcher (3 Courses) & Mobile JSON Backup Modal */}
+      {/* Course Switcher & JSON Backup Modal */}
       <CourseModal
         isOpen={courseModalOpen}
         onClose={() => setCourseModalOpen(false)}
@@ -92,6 +125,27 @@ export default function App() {
 
       {/* 30-second Quick Communication Cheat Sheet */}
       <CheatSheetModal isOpen={cheatSheetOpen} onClose={closeCheatSheet} />
+
+      {/* First-visit Nickname Onboarding Modal */}
+      <NicknameModal />
+
+      {/* Manual Edit Nickname Modal */}
+      <NicknameModal
+        isOpen={editNicknameOpen}
+        allowEdit
+        onClose={() => setEditNicknameOpen(false)}
+      />
+
+      {/* Contextual Spotlight Tour (shows once per tab, replayable with "?") */}
+      <ContextualTour
+        activeTab={activeTab}
+        disabled={
+          Boolean(activeLesson) ||
+          courseModalOpen ||
+          cheatSheetOpen ||
+          editNicknameOpen
+        }
+      />
     </div>
   );
 }

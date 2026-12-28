@@ -11,7 +11,7 @@ import { useApp } from '../../context/AppContext.jsx';
  * on both mobile and desktop viewports + particle chunking + optional Mic Pro practice.
  */
 export default function IntroStep({ heading, phrases = [], onStart }) {
-  const { speak, activeSpeakingId, sfx } = useApp();
+  const { speak, activeSpeakingId, recordSpeechMistake, sfx } = useApp();
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [showMicTry, setShowMicTry] = useState(false);
 
@@ -153,6 +153,14 @@ export default function IntroStep({ heading, phrases = [], onStart }) {
                 target={activePhrase}
                 idPrefix={`intro-mic-${activePhrase.id}`}
                 compact
+                onScored={(res) => {
+                  const hasWeak = (res.chunks || []).some(
+                    (c) => c.status === 'close' || c.status === 'retry'
+                  );
+                  if (res.score < 75 || hasWeak) {
+                    recordSpeechMistake({ ...activePhrase, source: 'speech' });
+                  }
+                }}
               />
             </div>
           )}

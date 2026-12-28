@@ -11,6 +11,8 @@ import {
 } from '../src/data/index.js';
 import { CONVERSATION_MISSIONS } from '../src/data/conversations/missions.js';
 import { CHEAT_SHEET_DATA } from '../src/data/cheatSheetData.js';
+import { TOUR_STEPS } from '../src/data/tourSteps.js';
+import { SRS_LEVELS } from '../src/utils/srs.js';
 import { chunkRomajiByParticles } from '../src/utils/particleChunker.js';
 
 const errors = [];
@@ -238,7 +240,27 @@ for (const [tab, items] of Object.entries(CHEAT_SHEET_DATA)) {
   }
 }
 
-// 6. Sanity check Particle Chunker requirement
+// 6. Validate 5-level SRS & Contextual Tour copy (< 120 chars per step)
+if (!Array.isArray(SRS_LEVELS) || SRS_LEVELS.length !== 5) {
+  addError(`Expected exactly 5 SRS levels, found ${SRS_LEVELS?.length || 0}.`);
+}
+let totalTourSteps = 0;
+for (const [tab, steps] of Object.entries(TOUR_STEPS)) {
+  if (!Array.isArray(steps) || steps.length < 2 || steps.length > 3) {
+    addError(`Tour tab "${tab}" should have 2-3 steps, found ${steps?.length || 0}.`);
+  }
+  for (const s of steps || []) {
+    totalTourSteps++;
+    if (!s.title?.trim() || !s.body?.trim()) {
+      addError(`Tour step ${tab}/${s.id} missing title or body.`);
+    }
+    if (s.body.length > 120) {
+      addError(`Tour step ${tab}/${s.id} body exceeds 120 chars (${s.body.length}): "${s.body}"`);
+    }
+  }
+}
+
+// 7. Sanity check Particle Chunker requirement
 const sampleChunks = chunkRomajiByParticles('Watashi wa mainichi nihongo o benkyou shimasu');
 const expectedChunks = 'Watashi wa / mainichi / nihongo o / benkyou shimasu';
 if (sampleChunks.join(' / ') !== expectedChunks) {
@@ -256,4 +278,5 @@ console.log(`   - Main lessons: ${ALL_LESSONS.length} (${totalIntroPhrases} phra
 console.log(`   - Conversations: ${CONVERSATIONS.length} (all with 3 mapped missions)`);
 console.log(`   - Kana: ${hCount} Hiragana + ${kCount} Katakana (${totalKanaExercises} kana exercises)`);
 console.log(`   - Cheat sheet entries: ${cheatCount} across 4 tabs`);
+console.log(`   - SRS levels: ${SRS_LEVELS.length} | Contextual tour steps: ${totalTourSteps} (all <= 120 chars)`);
 console.log(`   - Particle chunker check: "${sampleChunks.join(' / ')}"`);

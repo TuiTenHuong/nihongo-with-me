@@ -17,7 +17,7 @@ import { speakJapanese, stopSpeaking } from '../../utils/speech.js';
 import { fireConfetti } from '../../utils/confetti.js';
 
 export default function ShadowingMode({ conv }) {
-  const { sfx, addBonusXp } = useApp();
+  const { recordSpeechMistake, sfx, addBonusXp } = useApp();
 
   const sentences = useMemo(() => {
     return (conv.lines || []).map((line, i) => {
@@ -321,6 +321,19 @@ export default function ShadowingMode({ conv }) {
               target={current}
               idPrefix={`sh-pro-${current.id}`}
               compact
+              onScored={(res) => {
+                const hasWeak = (res.chunks || []).some(
+                  (c) => c.status === 'close' || c.status === 'retry'
+                );
+                if (res.score < 75 || hasWeak) {
+                  recordSpeechMistake({
+                    id: `sh-${current.id}`,
+                    ...current,
+                    partNumber: conv.levelOrder || 1,
+                    source: 'shadowing'
+                  });
+                }
+              }}
             />
           </div>
 

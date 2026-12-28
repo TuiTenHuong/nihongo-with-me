@@ -8,7 +8,7 @@ export function MobileTopBar({ onOpenCourseModal }) {
   const { progress, toggleSound, openCheatSheet, sfx } = useApp();
 
   return (
-    <header className="md:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E5E7EB] px-2.5 pt-2 pb-2 shadow-sm flex flex-col gap-2">
+    <header className="md:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E5E7EB] px-2.5 pt-safe pb-2 shadow-sm flex flex-col gap-2">
       {/* Row 1: Compact brand + Streak/XP + Sound + Cheat Sheet + Chuyển khóa học */}
       <div className="flex items-center justify-between gap-1.5 min-w-0">
         <div className="flex items-center gap-1 shrink-0">
@@ -50,6 +50,7 @@ export function MobileTopBar({ onOpenCourseModal }) {
           </button>
           <button
             type="button"
+            data-tour="cheat-sheet-btn"
             onClick={() => {
               sfx.click();
               openCheatSheet();
@@ -73,7 +74,7 @@ export function MobileTopBar({ onOpenCourseModal }) {
       </div>
 
       {/* Row 2: Global Display Mode Toggle (Romaji / Song song / Thuần Nhật) */}
-      <div className="w-full">
+      <div className="w-full" data-tour="display-mode">
         <DisplayModeToggle />
       </div>
     </header>

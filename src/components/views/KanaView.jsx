@@ -7,7 +7,8 @@ import {
   Globe,
   LifeBuoy,
   Volume2,
-  VolumeX
+  VolumeX,
+  HelpCircle
 } from 'lucide-react';
 import { KANA_DATA } from '../../data/index.js';
 import { useApp } from '../../context/AppContext.jsx';
@@ -15,7 +16,7 @@ import AudioButtons from '../common/AudioButtons.jsx';
 import KanaCanvasPad from '../write/KanaCanvasPad.jsx';
 
 export default function KanaView({ preselect }) {
-  const { progress, toggleSound, openCheatSheet, speak, sfx } = useApp();
+  const { progress, toggleSound, openCheatSheet, replayTour, speak, sfx } = useApp();
 
   const initialScript =
     preselect?.script ||
@@ -108,15 +109,30 @@ export default function KanaView({ preselect }) {
               <VolumeX className="w-3.5 h-3.5 text-[#9CA3AF]" />
             )}
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              sfx.click();
+              replayTour('kana');
+            }}
+            aria-label="Xem lại hướng dẫn tab Tập viết"
+            title="Xem hướng dẫn nhanh"
+            className="w-7 h-7 rounded-full inline-flex items-center justify-center bg-[#FFF4B8] hover:bg-[#ffe999] text-[#B45309] border border-[#FDE68A]"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
           <span className="text-[11px] font-black bg-[#FEF9C3] text-[#854D0E] px-2.5 py-1 rounded-full shrink-0">
             {script === 'hiragana' ? 'Hiragana' : 'Katakana'}
           </span>
         </div>
       </div>
 
-      <div className="p-4 sm:p-6 pb-28 md:pb-12 space-y-5 overflow-x-hidden">
+      <div className="p-4 sm:p-6 pb-32 md:pb-12 space-y-5 overflow-x-hidden">
         {/* Script Switcher */}
-        <div className="grid grid-cols-2 gap-2 bg-[#F1F5EE] p-1.5 rounded-2xl border border-[#DCE5D5]">
+        <div
+          data-tour="kana-script-switch"
+          className="grid grid-cols-2 gap-2 bg-[#F1F5EE] p-1.5 rounded-2xl border border-[#DCE5D5]"
+        >
           <button
             type="button"
             onClick={() => handleSelectScript('hiragana')}
@@ -173,7 +189,9 @@ export default function KanaView({ preselect }) {
           </div>
 
           {/* 4-quadrant Dashed Canvas Pad */}
-          <KanaCanvasPad charObj={selectedChar} />
+          <div data-tour="kana-canvas">
+            <KanaCanvasPad charObj={selectedChar} />
+          </div>
 
           {/* Mnemonic & Loanword Info Card */}
           <div className="bg-white border border-[#E5E7EB] rounded-2xl p-4 space-y-2.5">

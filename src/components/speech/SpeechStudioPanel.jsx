@@ -8,6 +8,7 @@ import {
   VolumeX
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import MochiMascot from '../artwork/MochiMascot.jsx';
 import LiveWaveform from './LiveWaveform.jsx';
 import AudioButtons from '../common/AudioButtons.jsx';
 import { useApp } from '../../context/AppContext.jsx';
@@ -39,9 +40,10 @@ export default function SpeechStudioPanel({
   onQuietFallback,
   quietFallbackLabel = 'Không tiện nói?'
 }) {
-  const { displayMode, sfx } = useApp();
+  const { progress, displayMode, markMicWarmupSeen, sfx } = useApp();
 
   const [isRecording, setIsRecording] = useState(false);
+  const [showWarmup, setShowWarmup] = useState(false);
   const [analyser, setAnalyser] = useState(null);
   const [interimText, setInterimText] = useState('');
   const [result, setResult] = useState(null);
@@ -129,11 +131,18 @@ export default function SpeechStudioPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target?.ja]);
 
-  const handleToggleMic = async () => {
+  const handleToggleMic = async (bypassWarmup = false) => {
     if (!target?.ja) return;
 
     if (isRecording) {
       cleanupRecording(false);
+      return;
+    }
+
+    // Friendly Pre-permission Warmup before the user's very first Mic click
+    if (!bypassWarmup && !progress.micWarmupSeen) {
+      sfx.click();
+      setShowWarmup(true);
       return;
     }
 
@@ -274,11 +283,59 @@ export default function SpeechStudioPanel({
         )}
       </AnimatePresence>
 
+      {/* Pre-permission Mic Warmup Card (first time only) */}
+      <AnimatePresence>
+        {showWarmup && (
+          <motion.div
+            initial={{ opacity: 0, y: 8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.97 }}
+            transition={{ duration: 0.16 }}
+            className="bg-[#FFFBEB] border-2 border-[#FCD34D] rounded-2xl p-3.5 space-y-3"
+          >
+            <div className="flex items-center gap-3">
+              <MochiMascot mood="happy" size={56} className="shrink-0" />
+              <div className="text-left min-w-0">
+                <p className="text-xs font-black text-[#92400E]">Sẵn sàng luyện nói chưa?</p>
+                <p className="text-xs font-bold text-[#78350F] leading-snug mt-0.5">
+                  Cho phép Micro để Mochi chấm phát âm nhé — hoặc bấm &ldquo;Không tiện nói&rdquo; nếu bạn đang ở ngoài đường.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  markMicWarmupSeen();
+                  setShowWarmup(false);
+                  sfx.click();
+                  onQuietFallback?.();
+                }}
+                className="btn-3d-white px-3 py-1.5 text-xs text-[#5C4033]"
+              >
+                Không tiện nói
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  markMicWarmupSeen();
+                  setShowWarmup(false);
+                  handleToggleMic(true);
+                }}
+                className="btn-3d-green px-4 py-1.5 text-xs inline-flex items-center gap-1"
+              >
+                <Mic className="w-3.5 h-3.5" /> Bật Micro ngay
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Main Action Row: Record Mic + Optional Quiet Fallback */}
       <div className={`grid gap-2 ${onQuietFallback ? 'grid-cols-1 sm:grid-cols-[1fr_auto]' : 'grid-cols-1'}`}>
         <button
           type="button"
-          onClick={handleToggleMic}
+          onClick={() => handleToggleMic(false)}
           className={`btn-3d w-full ${compact ? 'py-2.5 px-4 text-xs' : 'py-3.5 px-4 text-sm'} rounded-2xl font-black flex items-center justify-center gap-2 text-white border-b-4 active:border-b-0 ${
             isRecording
               ? 'bg-[#EF4444] border-[#B91C1C]'

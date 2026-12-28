@@ -1,10 +1,10 @@
 import React, { useRef } from 'react';
-import { Flame, Zap, BookMarked, Download, Upload, Target } from 'lucide-react';
+import { Flame, Zap, BookMarked, Download, Upload, Target, Pencil } from 'lucide-react';
 import MochiMascot from '../artwork/MochiMascot.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { COURSES, getCourseStats } from '../../data/index.js';
 
-export default function RightSidebar({ onOpenCourseModal }) {
+export default function RightSidebar({ onOpenCourseModal, onEditNickname }) {
   const { progress, exportData, importData, sfx } = useApp();
   const fileInputRef = useRef(null);
 
@@ -73,6 +73,20 @@ export default function RightSidebar({ onOpenCourseModal }) {
         </div>
 
         <div className="bg-white/95 backdrop-blur rounded-3xl p-3.5 lg:p-5 pt-10 shadow-[0_10px_28px_rgba(45,76,42,0.16)] border border-white">
+          <div className="flex items-center justify-center gap-1.5 mb-3">
+            <span className="text-xs font-black text-[#5C4033] truncate">
+              {progress.nickname ? `Chào ${progress.nickname}!` : 'Học viên MochiGo'}
+            </span>
+            <button
+              type="button"
+              onClick={onEditNickname}
+              aria-label="Đổi biệt danh"
+              title="Đổi biệt danh"
+              className="w-5 h-5 rounded-full bg-[#FFF4B8] hover:bg-[#ffe999] flex items-center justify-center text-[#B45309] shrink-0"
+            >
+              <Pencil className="w-3 h-3" />
+            </button>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="bg-[#FFF7ED] border border-[#FED7AA] rounded-2xl p-3 text-center">
               <div className="flex items-center justify-center gap-1 text-[#EA580C]">

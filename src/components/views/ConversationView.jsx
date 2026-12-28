@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MessageCircle, Headphones, ArrowLeft, LifeBuoy, Volume2, VolumeX } from 'lucide-react';
+import { MessageCircle, Headphones, ArrowLeft, LifeBuoy, Volume2, VolumeX, HelpCircle } from 'lucide-react';
 import { CONVERSATIONS } from '../../data/index.js';
 import { useApp } from '../../context/AppContext.jsx';
 import DisplayModeToggle from '../common/DisplayModeToggle.jsx';
@@ -16,7 +16,7 @@ const LEVEL_FILTERS = [
 ];
 
 export default function ConversationView() {
-  const { progress, toggleSound, openCheatSheet, sfx } = useApp();
+  const { progress, toggleSound, openCheatSheet, replayTour, sfx } = useApp();
   const [levelFilter, setLevelFilter] = useState('all');
   const [activeConvId, setActiveConvId] = useState(CONVERSATIONS[0]?.id || 'conv-1');
   const [mode, setMode] = useState('chat'); // 'chat' | 'shadowing'
@@ -71,6 +71,18 @@ export default function ConversationView() {
                 <VolumeX className="w-3.5 h-3.5 text-[#9CA3AF]" />
               )}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                replayTour('conversation');
+              }}
+              aria-label="Xem lại hướng dẫn tab Hội thoại"
+              title="Xem hướng dẫn nhanh"
+              className="w-7 h-7 rounded-full inline-flex items-center justify-center bg-[#FFF4B8] hover:bg-[#ffe999] text-[#B45309] border border-[#FDE68A]"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
             <span className="text-[11px] font-black bg-[#DCFCE7] text-[#15803D] px-2.5 py-1 rounded-full shrink-0">
               Mic Pro
             </span>
@@ -81,7 +93,7 @@ export default function ConversationView() {
         </div>
       </div>
 
-      <div className="p-4 sm:p-6 pb-28 md:pb-12 space-y-5 overflow-x-hidden">
+      <div className="p-4 sm:p-6 pb-32 md:pb-12 space-y-5 overflow-x-hidden">
         {/* Level filter pills */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           {LEVEL_FILTERS.map((lf) => (

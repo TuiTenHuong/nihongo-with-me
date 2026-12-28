@@ -7,6 +7,8 @@ import {
   recordChestClaim,
   recordLessonCompletion,
   recordMistakePhrases,
+  recordSpeechMistakePhrase,
+  updateMatchBestScore,
   updatePhraseSrs,
   saveProgress,
   computeUpdatedStreak
@@ -29,6 +31,7 @@ export function AppProvider({ children }) {
   const [progress, setProgress] = useState(() => loadProgress());
   const [activeSpeakingId, setActiveSpeakingId] = useState(null);
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
+  const [activeTourTab, setActiveTourTab] = useState(null);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
@@ -68,9 +71,58 @@ export function AppProvider({ children }) {
     setProgress((prev) => recordLessonCompletion(prev, lessonId, xpGain, phraseIds));
   }, []);
 
-  const recordPhraseMistake = useCallback((phraseIds = []) => {
+  const recordPhraseMistake = useCallback((phraseIds = [], reason = 'exercise') => {
     if (!phraseIds.length) return;
-    setProgress((prev) => recordMistakePhrases(prev, phraseIds));
+    setProgress((prev) => recordMistakePhrases(prev, phraseIds, reason));
+  }, []);
+
+  const recordSpeechMistake = useCallback((phraseObj) => {
+    if (!phraseObj) return;
+    setProgress((prev) => recordSpeechMistakePhrase(prev, phraseObj));
+  }, []);
+
+  const saveMatchBestScore = useCallback((score) => {
+    setProgress((prev) => updateMatchBestScore(prev, score));
+  }, []);
+
+  const setNickname = useCallback((name) => {
+    const clean = String(name || '').trim().slice(0, 20);
+    setProgress((prev) => ({
+      ...prev,
+      nickname: clean,
+      onboardingNicknameSeen: true
+    }));
+  }, []);
+
+  const skipNickname = useCallback(() => {
+    setProgress((prev) => ({
+      ...prev,
+      onboardingNicknameSeen: true
+    }));
+  }, []);
+
+  const markTourSeen = useCallback((tabId) => {
+    if (!tabId) return;
+    setProgress((prev) => ({
+      ...prev,
+      seenTours: {
+        ...(prev.seenTours || {}),
+        [tabId]: true
+      }
+    }));
+    setActiveTourTab((curr) => (curr === tabId ? null : curr));
+  }, []);
+
+  const replayTour = useCallback((tabId) => {
+    if (tabId) setActiveTourTab(tabId);
+  }, []);
+
+  const closeTour = useCallback(() => {
+    setActiveTourTab(null);
+  }, []);
+
+  const markMicWarmupSeen = useCallback(() => {
+    setProgress((prev) => ({ ...prev, micWarmupSeen: true }));
   }, []);
 
   const ratePhraseSrs = useCallback((phraseId, rating) => {
@@ -169,6 +221,15 @@ export function AppProvider({ children }) {
         setActiveCourseId,
         completeLesson,
         recordPhraseMistake,
+        recordSpeechMistake,
+        saveMatchBestScore,
+        setNickname,
+        skipNickname,
+        markTourSeen,
+        activeTourTab,
+        replayTour,
+        closeTour,
+        markMicWarmupSeen,
         ratePhraseSrs,
         unlockPart,
         addBonusXp,

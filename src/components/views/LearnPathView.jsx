@@ -8,9 +8,13 @@ import {
   BookMarked,
   LifeBuoy,
   Volume2,
-  VolumeX
+  VolumeX,
+  HelpCircle,
+  Clock,
+  Shuffle,
+  ArrowRight
 } from 'lucide-react';
-import { COURSES, KANA_COURSES, LESSONS_BY_ID } from '../../data/index.js';
+import { ALL_PHRASES, COURSES, KANA_COURSES, LESSONS_BY_ID } from '../../data/index.js';
 import { useApp } from '../../context/AppContext.jsx';
 import DisplayModeToggle from '../common/DisplayModeToggle.jsx';
 import MochiMascot from '../artwork/MochiMascot.jsx';
@@ -19,6 +23,7 @@ import TreasureChestNode from '../artwork/TreasureChestNode.jsx';
 import PartGuideModal from '../modals/PartGuideModal.jsx';
 import JumpModal from '../modals/JumpModal.jsx';
 import { fireChestConfetti } from '../../utils/confetti.js';
+import { getGoldenTimePhrases } from '../../utils/srs.js';
 
 // Winding S-curve horizontal offsets kept safe for narrow mobile screens (360px+)
 const OFFSETS = [0, 36, 52, 22, -26, -44];
@@ -26,18 +31,22 @@ const OFFSETS = [0, 36, 52, 22, -26, -44];
 export default function LearnPathView({
   onOpenLesson,
   onOpenCourseModal,
-  onGoToWrite
+  onGoToWrite,
+  onOpenReviewMode
 }) {
   const {
     progress,
     claimTreasureChest,
     toggleSound,
     openCheatSheet,
+    replayTour,
     showToast,
     sfx
   } = useApp();
   const [guidePart, setGuidePart] = useState(null);
   const [jumpPart, setJumpPart] = useState(null);
+
+  const goldenCount = getGoldenTimePhrases(ALL_PHRASES, progress).length;
 
   const activeCourseId = progress.activeCourseId || 'comm-zero';
   const isKanaCourse = activeCourseId === 'hiragana' || activeCourseId === 'katakana';
@@ -101,6 +110,7 @@ export default function LearnPathView({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              data-tour="cheat-sheet-btn"
               onClick={() => {
                 sfx.click();
                 openCheatSheet();
@@ -123,6 +133,18 @@ export default function LearnPathView({
               ) : (
                 <VolumeX className="w-3.5 h-3.5 text-[#9CA3AF]" />
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                replayTour('learn');
+              }}
+              aria-label="Xem lại hướng dẫn tab Học tập"
+              title="Xem hướng dẫn nhanh"
+              className="w-7 h-7 rounded-full inline-flex items-center justify-center bg-[#FFF4B8] hover:bg-[#ffe999] text-[#B45309] border border-[#FDE68A]"
+            >
+              <HelpCircle className="w-4 h-4" />
             </button>
             <button
               type="button"
@@ -160,7 +182,9 @@ export default function LearnPathView({
           </div>
         ) : (
           <div className="hidden md:flex items-center justify-between gap-2 flex-wrap">
-            <DisplayModeToggle />
+            <div data-tour="display-mode">
+              <DisplayModeToggle />
+            </div>
             <span className="hidden lg:inline text-[11px] font-bold text-[#78716C]">
               Đổi ngay cách hiện chữ toàn app
             </span>
@@ -169,7 +193,57 @@ export default function LearnPathView({
       </div>
 
       {/* Scrollable winding lesson path */}
-      <div className="px-4 sm:px-6 pt-5 pb-28 md:pb-14 space-y-10 overflow-x-hidden">
+      <div className="px-4 sm:px-6 pt-4 pb-32 md:pb-14 space-y-8 overflow-x-hidden">
+        {/* Personalized Greeting + Golden Time Reminder Bar + Quick Match Madness Launch */}
+        {!isKanaCourse && (
+          <div className="space-y-2.5">
+            {goldenCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.click();
+                  onOpenReviewMode?.('audio-fc');
+                }}
+                className="btn-3d w-full bg-gradient-to-r from-[#FFF7ED] via-[#FEF3C7] to-[#FFFBEB] border-2 border-[#F5C518] border-b-4 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-left shadow-sm"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-8 h-8 rounded-xl bg-[#FF9600] text-white flex items-center justify-center shrink-0">
+                    <Clock className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-[#92400E] truncate">
+                      Thời điểm vàng: Có {goldenCount} câu đến giờ ôn phản xạ!
+                    </p>
+                    <p className="text-[11px] font-bold text-[#B45309]">
+                      Ôn nhanh 2 phút để nhớ sâu hơn
+                    </p>
+                  </div>
+                </div>
+                <span className="bg-[#FF9600] text-white text-[11px] font-black px-2.5 py-1.5 rounded-xl shrink-0 inline-flex items-center gap-1">
+                  Ôn ngay <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+            )}
+
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <p className="text-xs font-extrabold text-[#57534E]">
+                {progress.nickname
+                  ? `Chào ${progress.nickname}! Hôm nay luyện nói 1 bài ngắn nhé 💪`
+                  : 'Mỗi ngày 1 bài nhỏ, giao tiếp Nhật thật tự nhiên!'}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.click();
+                  onOpenReviewMode?.('match');
+                }}
+                className="btn-3d inline-flex items-center gap-1 bg-[#F0FDF4] hover:bg-[#dcfce7] border border-[#86EFAC] border-b-2 text-[#15803D] px-3 py-1 rounded-full text-[11px] font-black"
+              >
+                <Shuffle className="w-3.5 h-3.5" /> Ghép đôi phản xạ
+              </button>
+            </div>
+          </div>
+        )}
         {allParts.map((part, pIdx) => {
           const isUnlocked = isKanaCourse || progress.unlockedParts.includes(part.number);
           const partCompletedCount = part.lessonIds.filter((id) =>
@@ -350,6 +424,7 @@ export default function LearnPathView({
 
                         <button
                           type="button"
+                          data-tour={isActive ? 'first-lesson' : undefined}
                           onClick={() => {
                             sfx.click();
                             if (!isUnlocked) {

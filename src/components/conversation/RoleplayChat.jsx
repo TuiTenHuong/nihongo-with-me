@@ -42,7 +42,16 @@ function seededShuffle(items, seedStr) {
 }
 
 export default function RoleplayChat({ conv, onSwitchToShadowing }) {
-  const { displayMode, speak, activeSpeakingId, sfx, addBonusXp, showToast } = useApp();
+  const {
+    progress,
+    displayMode,
+    speak,
+    activeSpeakingId,
+    recordSpeechMistake,
+    sfx,
+    addBonusXp,
+    showToast
+  } = useApp();
 
   const missions = useMemo(() => getConversationMissions(conv), [conv]);
   const userLineOrder = useMemo(() => {
@@ -300,6 +309,7 @@ export default function RoleplayChat({ conv, onSwitchToShadowing }) {
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
+            data-tour="conv-subtitles"
             onClick={() => {
               sfx.click();
               setShowViSubtitles((v) => !v);
@@ -328,7 +338,10 @@ export default function RoleplayChat({ conv, onSwitchToShadowing }) {
       </div>
 
       {/* Compact 3 Communication Missions Box */}
-      <div className="px-4 py-3 bg-gradient-to-r from-[#F0FDF4] via-[#FFFDF5] to-[#FFFBEB] border-b border-[#DCE5D5]">
+      <div
+        data-tour="conv-missions"
+        className="px-4 py-3 bg-gradient-to-r from-[#F0FDF4] via-[#FFFDF5] to-[#FFFBEB] border-b border-[#DCE5D5]"
+      >
         <div className="flex items-center justify-between gap-2 mb-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#3F6212]">
             <Target className="w-4 h-4 text-[#58CC02]" />
@@ -487,7 +500,7 @@ export default function RoleplayChat({ conv, onSwitchToShadowing }) {
             <div key={msg.id} className="animate-pop flex items-start justify-end gap-2.5">
               <div className="max-w-[85%] flex flex-col items-end gap-1">
                 <span className="text-[11px] font-extrabold text-[#15803D] px-1 flex items-center gap-1.5">
-                  Bạn
+                  {progress.nickname || 'Bạn'}
                   {msg.viaQuiet && (
                     <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-[#E0F2FE] text-[#0369A1]">
                       Ghép câu
@@ -618,6 +631,7 @@ export default function RoleplayChat({ conv, onSwitchToShadowing }) {
             {!quietMode && activeOption && (
               <motion.div
                 key={`mic-${currentLine.id}-${activeOption.id}`}
+                data-tour="conv-mic-area"
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
@@ -626,7 +640,20 @@ export default function RoleplayChat({ conv, onSwitchToShadowing }) {
                 <SpeechStudioPanel
                   target={activeOption}
                   idPrefix={`rp-pro-${currentLine.id}-${activeOption.id}`}
-                  onScored={(res) => setMicResult(res)}
+                  onScored={(res) => {
+                    setMicResult(res);
+                    const hasWeak = (res.chunks || []).some(
+                      (c) => c.status === 'close' || c.status === 'retry'
+                    );
+                    if (res.score < 75 || hasWeak) {
+                      recordSpeechMistake({
+                        id: `rp-${conv.id}-${currentLine.id}-${activeOption.id}`,
+                        ...activeOption,
+                        partNumber: conv.levelOrder || 1,
+                        source: 'roleplay'
+                      });
+                    }
+                  }}
                   onQuietFallback={() => {
                     setQuietMode(true);
                     setQuietPickedIds([]);
@@ -783,7 +810,9 @@ export default function RoleplayChat({ conv, onSwitchToShadowing }) {
             <Trophy className="w-4 h-4" /> Hoàn thành đóng vai • +{missionBonusAwarded ? 50 : 20} XP
           </div>
           <h3 className="text-xl font-black text-[#3C3C3C] mt-2">
-            Bạn trò chuyện cùng {conv.partnerName} cực kỳ tự nhiên!
+            {progress.nickname
+              ? `${progress.nickname} trò chuyện cùng ${conv.partnerName} cực kỳ tự nhiên!`
+              : `Bạn trò chuyện cùng ${conv.partnerName} cực kỳ tự nhiên!`}
           </h3>
           <p className="text-xs font-extrabold text-[#46A302] mt-1">
             Nhiệm vụ giao tiếp: {completedMissions.length}/{missions.length} hoàn thành

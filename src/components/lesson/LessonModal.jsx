@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { X, CheckCircle2, XCircle, Volume2, VolumeX, Flame } from 'lucide-react';
+import { X, Volume2, VolumeX, Flame } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import GardenBackground from '../artwork/GardenBackground.jsx';
 import MochiMascot from '../artwork/MochiMascot.jsx';
@@ -11,12 +11,22 @@ import ListeningStep from './ListeningStep.jsx';
 import BuilderStep from './BuilderStep.jsx';
 import SituationStep from './SituationStep.jsx';
 import SpeakingStep from './SpeakingStep.jsx';
+import AnswerFeedbackBox from './AnswerFeedbackBox.jsx';
 import LessonCompleteScreen from './LessonCompleteScreen.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { getTodayKey } from '../../utils/storage.js';
+import { buildStructuredFeedback } from '../../utils/feedbackFormatter.js';
 
 export default function LessonModal({ lesson, onClose }) {
-  const { progress, toggleSound, completeLesson, recordPhraseMistake, speak, sfx } = useApp();
+  const {
+    progress,
+    toggleSound,
+    completeLesson,
+    recordPhraseMistake,
+    recordSpeechMistake,
+    speak,
+    sfx
+  } = useApp();
 
   // Track elapsed time & whether this is the learner's first study action today
   const startTimeRef = useRef(Date.now());
@@ -299,6 +309,16 @@ export default function LessonModal({ lesson, onClose }) {
                   lessonPhrases={lesson.intro}
                   onScored={(res) => {
                     setSpeakingScore(res.score);
+                    const hasWeakChunk = (res.chunks || []).some(
+                      (c) => c.status === 'close' || c.status === 'retry'
+                    );
+                    if (res.score < 75 || hasWeakChunk) {
+                      recordSpeechMistake({
+                        ...currentStep.data.phrase,
+                        partNumber: lesson.part,
+                        source: 'speech'
+                      });
+                    }
                     if (res.score >= 70) {
                       setCompletedCount((c) => Math.min(totalBase, c + 1));
                     }
@@ -319,7 +339,11 @@ export default function LessonModal({ lesson, onClose }) {
 
           {finished && (
             <LessonCompleteScreen
-              title="Hoàn thành xuất sắc!"
+              title={
+                progress.nickname
+                  ? `Xuất sắc lắm, ${progress.nickname}!`
+                  : 'Hoàn thành xuất sắc!'
+              }
               subtitle={`Bạn vừa nắm chắc bài “${lesson.title}” rồi đấy!`}
               xpEarned={lesson.xp || 20}
               accuracyPct={mistakes === 0 ? 100 : accuracyPct}
@@ -407,35 +431,25 @@ export default function LessonModal({ lesson, onClose }) {
               ) : (
                 <>
                   {checked ? (
-                    <div className="flex items-start gap-3 flex-1">
-                      <div className="shrink-0 mt-0.5">
-                        {isCorrect ? (
-                          <CheckCircle2 className="w-8 h-8 text-[#16A34A]" />
-                        ) : (
-                          <XCircle className="w-8 h-8 text-[#DC2626]" />
-                        )}
-                      </div>
-                      <div className="text-left">
-                        <p
-                          className={`text-base font-black ${
-                            isCorrect ? 'text-[#15803D]' : 'text-[#B91C1C]'
-                          }`}
-                        >
-                          {isCorrect
-                            ? combo >= 3
-                              ? `Combo ${combo}x! Đỉnh quá!`
-                              : 'Chuẩn quá! Tuyệt vời!'
-                            : 'Chưa đúng rồi, xem gợi ý nhé!'}
-                        </p>
-                        <p
-                          className={`text-xs sm:text-sm font-bold leading-snug mt-0.5 ${
-                            isCorrect ? 'text-[#166534]' : 'text-[#991B1B]'
-                          }`}
-                        >
-                          {currentStep.data.explanation}
-                        </p>
-                      </div>
-                    </div>
+                    (() => {
+                      const fb = buildStructuredFeedback(currentStep.data, lesson);
+                      return (
+                        <AnswerFeedbackBox
+                          isCorrect={isCorrect}
+                          heading={
+                            isCorrect
+                              ? combo >= 3
+                                ? `Combo ${combo}x! Đỉnh quá!`
+                                : 'Chuẩn quá! Tuyệt vời!'
+                              : 'Chưa đúng rồi, xem gợi ý nhé!'
+                          }
+                          why={fb.why}
+                          quickTip={fb.quickTip}
+                          audioText={fb.audioText}
+                          idPrefix={`fb-${currentStep.id}`}
+                        />
+                      );
+                    })()
                   ) : (
                     <div className="hidden sm:flex items-center gap-2 text-xs font-extrabold text-[#9CA3AF]">
                       <MochiMascot mood="happy" size={44} />

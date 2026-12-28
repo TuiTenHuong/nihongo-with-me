@@ -5,8 +5,6 @@ import {
   VolumeX,
   Turtle,
   Sparkles,
-  CheckCircle2,
-  XCircle,
   PenTool,
   Globe,
   Flame
@@ -16,9 +14,11 @@ import GardenBackground from '../artwork/GardenBackground.jsx';
 import MochiMascot from '../artwork/MochiMascot.jsx';
 import KanaMnemonicArt from '../artwork/KanaMnemonicArt.jsx';
 import AudioButtons from '../common/AudioButtons.jsx';
+import AnswerFeedbackBox from './AnswerFeedbackBox.jsx';
 import LessonCompleteScreen from './LessonCompleteScreen.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { getTodayKey } from '../../utils/storage.js';
+import { buildStructuredFeedback } from '../../utils/feedbackFormatter.js';
 
 export default function KanaLessonModal({ lesson, onClose, onGoToWrite }) {
   const { progress, toggleSound, speak, activeSpeakingId, completeLesson, sfx } = useApp();
@@ -503,29 +503,25 @@ export default function KanaLessonModal({ lesson, onClose, onGoToWrite }) {
           >
             <div className="max-w-[520px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               {checked ? (
-                <div className="flex items-start gap-2.5 flex-1">
-                  {isCorrect ? (
-                    <CheckCircle2 className="w-7 h-7 text-[#16A34A] shrink-0" />
-                  ) : (
-                    <XCircle className="w-7 h-7 text-[#DC2626] shrink-0" />
-                  )}
-                  <div className="text-left">
-                    <p
-                      className={`text-sm font-black ${
-                        isCorrect ? 'text-[#15803D]' : 'text-[#B91C1C]'
-                      }`}
-                    >
-                      {isCorrect ? 'Chuẩn rồi! Giỏi quá!' : 'Chưa đúng, nhớ mẹo này nhé:'}
-                    </p>
-                    <p
-                      className={`text-xs font-bold mt-0.5 ${
-                        isCorrect ? 'text-[#166534]' : 'text-[#991B1B]'
-                      }`}
-                    >
-                      {currentStep.data.explanation}
-                    </p>
-                  </div>
-                </div>
+                (() => {
+                  const fb = buildStructuredFeedback(currentStep.data, lesson);
+                  return (
+                    <AnswerFeedbackBox
+                      isCorrect={isCorrect}
+                      heading={
+                        isCorrect
+                          ? combo >= 3
+                            ? `Combo ${combo}x! Giỏi quá!`
+                            : 'Chuẩn rồi! Giỏi quá!'
+                          : 'Chưa đúng, nhớ mẹo này nhé:'
+                      }
+                      why={fb.why}
+                      quickTip={fb.quickTip}
+                      audioText={fb.audioText}
+                      idPrefix={`kfb-${currentStep.id}`}
+                    />
+                  );
+                })()
               ) : (
                 <span className="hidden sm:inline text-xs font-extrabold text-[#9CA3AF]">
                   Chọn đáp án đúng rồi bấm Kiểm tra!

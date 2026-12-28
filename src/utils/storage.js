@@ -28,7 +28,18 @@ export const DEFAULT_PROGRESS = {
   masteredPhraseIds: [],
   wrongPhraseIds: [],
   srsRecords: {},
+  customMistakePhrases: {},
   claimedChests: [],
+  matchBestScore: 0,
+  nickname: '',
+  onboardingNicknameSeen: false,
+  seenTours: {
+    learn: false,
+    conversation: false,
+    review: false,
+    kana: false
+  },
+  micWarmupSeen: false,
   soundEnabled: true
 };
 
@@ -79,9 +90,27 @@ export function loadProgress() {
         parsed.srsRecords && typeof parsed.srsRecords === 'object' && !Array.isArray(parsed.srsRecords)
           ? parsed.srsRecords
           : {},
+      customMistakePhrases:
+        parsed.customMistakePhrases &&
+        typeof parsed.customMistakePhrases === 'object' &&
+        !Array.isArray(parsed.customMistakePhrases)
+          ? parsed.customMistakePhrases
+          : {},
       claimedChests: Array.isArray(parsed.claimedChests)
         ? [...new Set(parsed.claimedChests.filter((id) => typeof id === 'string'))]
         : [],
+      matchBestScore: Number.isFinite(Number(parsed.matchBestScore))
+        ? Math.max(0, Math.round(Number(parsed.matchBestScore)))
+        : 0,
+      nickname: typeof parsed.nickname === 'string' ? parsed.nickname.trim().slice(0, 20) : '',
+      onboardingNicknameSeen: Boolean(parsed.onboardingNicknameSeen),
+      seenTours: {
+        learn: Boolean(parsed.seenTours?.learn),
+        conversation: Boolean(parsed.seenTours?.conversation),
+        review: Boolean(parsed.seenTours?.review),
+        kana: Boolean(parsed.seenTours?.kana)
+      },
+      micWarmupSeen: Boolean(parsed.micWarmupSeen),
       xp: Number.isFinite(parsed.xp) ? Math.max(0, parsed.xp) : 0,
       dailyGoal: Number.isFinite(parsed.dailyGoal) ? Math.max(10, parsed.dailyGoal) : 50,
       dailyXp,
@@ -123,6 +152,7 @@ export function recordLessonCompletion(state, lessonId, xpGain = 20, phraseIds =
   for (const pid of phraseIds) {
     if (!nextSrs[pid]) {
       nextSrs[pid] = {
+        level: 1,
         intervalDays: 0,
         repetitions: 0,
         ease: 2.3,
@@ -145,7 +175,7 @@ export function recordLessonCompletion(state, lessonId, xpGain = 20, phraseIds =
   };
 }
 
-export function recordMistakePhrases(state, phraseIds = []) {
+export function recordMistakePhrases(state, phraseIds = [], reason = 'exercise') {
   if (!Array.isArray(phraseIds) || phraseIds.length === 0) return state;
   const now = Date.now();
   const wrongPhraseIds = [...new Set([...(state.wrongPhraseIds || []), ...phraseIds])];
@@ -154,13 +184,15 @@ export function recordMistakePhrases(state, phraseIds = []) {
   for (const pid of phraseIds) {
     const prev = nextSrs[pid] || {};
     nextSrs[pid] = {
+      level: 1,
       intervalDays: 0,
       repetitions: 0,
       ease: Math.max(1.3, Number(((prev.ease || 2.3) - 0.15).toFixed(2))),
       nextReviewAt: now,
       lastRating: 'forgot',
       lastReviewedAt: now,
-      wrongCount: (prev.wrongCount || 0) + 1
+      wrongCount: (prev.wrongCount || 0) + 1,
+      reason
     };
   }
 
@@ -169,6 +201,39 @@ export function recordMistakePhrases(state, phraseIds = []) {
     wrongPhraseIds,
     srsRecords: nextSrs
   };
+}
+
+export function recordSpeechMistakePhrase(state, phraseObj) {
+  if (!phraseObj?.ja && !phraseObj?.romaji) return state;
+  const phraseId = phraseObj.id || `sp-${phraseObj.ja || phraseObj.romaji}`.slice(0, 64);
+  const customMistakePhrases = {
+    ...(state.customMistakePhrases || {})
+  };
+  if (!customMistakePhrases[phraseId] || phraseObj.source === 'roleplay' || phraseObj.source === 'shadowing') {
+    customMistakePhrases[phraseId] = {
+      id: phraseId,
+      romaji: phraseObj.romaji || phraseObj.ja,
+      romajiChunked: phraseObj.romajiChunked || '',
+      ja: phraseObj.ja || phraseObj.romaji,
+      kana: phraseObj.kana || phraseObj.ja || '',
+      vi: phraseObj.vi || 'Luyện phát âm',
+      nuance: phraseObj.nuance || phraseObj.pitchHint || 'Luyện nghe mẫu 0.75x và đọc chậm từng cụm trợ từ.',
+      partNumber: phraseObj.partNumber || 1,
+      source: phraseObj.source || 'speech'
+    };
+  }
+  const updated = recordMistakePhrases(
+    { ...state, customMistakePhrases },
+    [phraseId],
+    'speech'
+  );
+  return updated;
+}
+
+export function updateMatchBestScore(state, score = 0) {
+  const safe = Math.max(0, Math.round(Number(score) || 0));
+  if (safe <= (state.matchBestScore || 0)) return state;
+  return { ...state, matchBestScore: safe };
 }
 
 export function updatePhraseSrs(state, phraseId, rating) {
@@ -272,9 +337,27 @@ export function parseImportedProgress(rawText) {
       data.srsRecords && typeof data.srsRecords === 'object' && !Array.isArray(data.srsRecords)
         ? data.srsRecords
         : {},
+    customMistakePhrases:
+      data.customMistakePhrases &&
+      typeof data.customMistakePhrases === 'object' &&
+      !Array.isArray(data.customMistakePhrases)
+        ? data.customMistakePhrases
+        : {},
     claimedChests: Array.isArray(data.claimedChests)
       ? [...new Set(data.claimedChests.filter((id) => typeof id === 'string'))]
       : [],
+    matchBestScore: Number.isFinite(Number(data.matchBestScore))
+      ? Math.max(0, Math.round(Number(data.matchBestScore)))
+      : 0,
+    nickname: typeof data.nickname === 'string' ? data.nickname.trim().slice(0, 20) : '',
+    onboardingNicknameSeen: Boolean(data.onboardingNicknameSeen),
+    seenTours: {
+      learn: Boolean(data.seenTours?.learn),
+      conversation: Boolean(data.seenTours?.conversation),
+      review: Boolean(data.seenTours?.review),
+      kana: Boolean(data.seenTours?.kana)
+    },
+    micWarmupSeen: Boolean(data.micWarmupSeen),
     soundEnabled: typeof data.soundEnabled === 'boolean' ? data.soundEnabled : true
   };
 }
