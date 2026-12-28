@@ -1,5 +1,6 @@
 // Extensible mascot companion configuration for MochiGo.
-// To add a new companion later: drop a transparent PNG into `public/mascot/` and append 1 entry to MASCOTS.
+// To add a new companion later: drop 1 (or 4) transparent PNG(s) into `public/mascot/`
+// and append 1 entry to MASCOTS. Missing emotion sprites gracefully fall back to `images.idle`.
 
 export type MascotState =
   | 'idle'
@@ -9,12 +10,20 @@ export type MascotState =
   | 'celebrate'
   | 'tap';
 
+export interface MascotImages {
+  idle: string;
+  happy?: string;
+  encourage?: string;
+  celebrate?: string;
+}
+
 export interface MascotConfig {
   id: string;
   name: string;
   shortName: string;
   title: string;
-  image: string;
+  image: string; // legacy alias for images.idle
+  images: MascotImages;
   accentColor: string;
   accentBg: string;
   accentBorder: string;
@@ -30,6 +39,12 @@ export const MASCOTS: MascotConfig[] = [
     shortName: 'Raiden',
     title: 'Lôi Thần Inazuma • Mê Dango',
     image: '/mascot/raiden.png',
+    images: {
+      idle: '/mascot/raiden.png',
+      happy: '/mascot/raiden-happy.png',
+      encourage: '/mascot/raiden-encourage.png',
+      celebrate: '/mascot/raiden-celebrate.png'
+    },
     accentColor: '#8B5CF6',
     accentBg: '#F5F3FF',
     accentBorder: '#C4B5FD',
@@ -72,6 +87,12 @@ export const MASCOTS: MascotConfig[] = [
     shortName: 'Hu Tao',
     title: 'Đường chủ Vãng Sinh Đường • Tinh nghịch',
     image: '/mascot/hutao.png',
+    images: {
+      idle: '/mascot/hutao.png',
+      happy: '/mascot/hutao-happy.png',
+      encourage: '/mascot/hutao-encourage.png',
+      celebrate: '/mascot/hutao-celebrate.png'
+    },
     accentColor: '#F97316',
     accentBg: '#FFF7ED',
     accentBorder: '#FDBA74',
@@ -114,6 +135,12 @@ export const MASCOTS: MascotConfig[] = [
     shortName: 'Furina',
     title: 'Ngôi sao sân khấu Fontaine',
     image: '/mascot/furina.png',
+    images: {
+      idle: '/mascot/furina.png',
+      happy: '/mascot/furina-happy.png',
+      encourage: '/mascot/furina-encourage.png',
+      celebrate: '/mascot/furina-celebrate.png'
+    },
     accentColor: '#0EA5E9',
     accentBg: '#EEF9FF',
     accentBorder: '#7DD3FC',
@@ -157,6 +184,37 @@ export const DEFAULT_MASCOT_ID = 'raiden';
 export function getMascotById(id?: string | null): MascotConfig {
   if (!id) return MASCOTS[0];
   return MASCOTS.find((m) => m.id === id) || MASCOTS[0];
+}
+
+export function getMascotImage(mascot: MascotConfig, state: MascotState = 'idle'): string {
+  const imgs = mascot.images || { idle: mascot.image };
+  if (state === 'happy') return imgs.happy || imgs.idle || mascot.image;
+  if (state === 'encourage') return imgs.encourage || imgs.idle || mascot.image;
+  if (state === 'combo' || state === 'celebrate') {
+    return imgs.celebrate || imgs.happy || imgs.idle || mascot.image;
+  }
+  return imgs.idle || mascot.image;
+}
+
+const preloadedUrls = new Set<string>();
+
+export function preloadMascotImages(mascot?: MascotConfig | null): void {
+  if (typeof window === 'undefined' || !mascot) return;
+  const urls = [
+    mascot.images?.idle,
+    mascot.images?.happy,
+    mascot.images?.encourage,
+    mascot.images?.celebrate,
+    mascot.image
+  ].filter((u): u is string => Boolean(u));
+
+  for (const url of urls) {
+    if (preloadedUrls.has(url)) continue;
+    preloadedUrls.add(url);
+    const img = new window.Image();
+    img.decoding = 'async';
+    img.src = url;
+  }
 }
 
 export function pickMascotQuote(

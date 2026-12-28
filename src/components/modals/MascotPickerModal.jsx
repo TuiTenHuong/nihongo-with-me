@@ -94,7 +94,7 @@ export default function MascotPickerModal({ isOpen, onClose }) {
 
                     <div className="w-28 h-28 flex items-end justify-center">
                       <img
-                        src={m.image}
+                        src={active ? (m.images?.happy || m.image) : (m.images?.idle || m.image)}
                         alt={m.name}
                         draggable={false}
                         className="w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(92,64,51,0.18)]"

@@ -24,7 +24,7 @@ import {
   playTick,
   playWrong
 } from '../utils/soundFx.js';
-import { getMascotById } from '../data/mascots.ts';
+import { getMascotById, preloadMascotImages } from '../data/mascots.ts';
 
 const AppContext = createContext(null);
 
@@ -75,6 +75,10 @@ export function AppProvider({ children }) {
   }, []);
 
   const activeMascot = getMascotById(progress.activeMascotId);
+
+  useEffect(() => {
+    preloadMascotImages(activeMascot);
+  }, [activeMascot]);
 
   const completeLesson = useCallback((lessonId, xpGain = 20, phraseIds = []) => {
     setProgress((prev) => recordLessonCompletion(prev, lessonId, xpGain, phraseIds));

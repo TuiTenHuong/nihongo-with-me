@@ -262,12 +262,25 @@ for (const [tab, steps] of Object.entries(TOUR_STEPS)) {
   }
 }
 
-// 7. Verify Mascot config and transparent chibi PNGs exist
+// 7. Verify Mascot config, all 12 transparent expression PNGs, and no leftover raw emotion sheets
 const mascotConfigPath = path.resolve(process.cwd(), 'src/data/mascots.ts');
 if (!fs.existsSync(mascotConfigPath)) {
   addError('Missing src/data/mascots.ts configuration file.');
 }
-const expectedMascotFiles = ['raiden.png', 'hutao.png', 'furina.png'];
+const expectedMascotFiles = [
+  'raiden.png',
+  'raiden-happy.png',
+  'raiden-encourage.png',
+  'raiden-celebrate.png',
+  'hutao.png',
+  'hutao-happy.png',
+  'hutao-encourage.png',
+  'hutao-celebrate.png',
+  'furina.png',
+  'furina-happy.png',
+  'furina-encourage.png',
+  'furina-celebrate.png'
+];
 for (const fname of expectedMascotFiles) {
   const fpath = path.resolve(process.cwd(), 'public/mascot', fname);
   if (!fs.existsSync(fpath)) {
@@ -277,6 +290,12 @@ for (const fname of expectedMascotFiles) {
     if (stat.size < 10240) {
       addError(`Mascot image public/mascot/${fname} is unexpectedly small (${stat.size} bytes).`);
     }
+  }
+}
+const mascotDirFiles = fs.readdirSync(path.resolve(process.cwd(), 'public/mascot'));
+for (const f of mascotDirFiles) {
+  if (/_emotion\.(png|jpg|jpeg|webp)$/i.test(f)) {
+    addError(`Raw emotion sheet should be removed from public/mascot/: ${f}`);
   }
 }
 
@@ -299,5 +318,5 @@ console.log(`   - Conversations: ${CONVERSATIONS.length} (all with 3 mapped miss
 console.log(`   - Kana: ${hCount} Hiragana + ${kCount} Katakana (${totalKanaExercises} kana exercises)`);
 console.log(`   - Cheat sheet entries: ${cheatCount} across 4 tabs`);
 console.log(`   - SRS levels: ${SRS_LEVELS.length} | Contextual tour steps: ${totalTourSteps} (all <= 120 chars)`);
-console.log(`   - Mascots: ${expectedMascotFiles.join(', ')} verified`);
+console.log(`   - Mascots: ${expectedMascotFiles.length} expression PNGs verified (no raw *_emotion sheets)`);
 console.log(`   - Particle chunker check: "${sampleChunks.join(' / ')}"`);

@@ -2,18 +2,26 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext.jsx';
-import { getMascotById, pickMascotQuote } from '../../data/mascots.ts';
+import {
+  getMascotById,
+  getMascotImage,
+  pickMascotQuote,
+  preloadMascotImages
+} from '../../data/mascots.ts';
 import { prefersReducedMotion } from '../../utils/confetti.js';
 
+const TAP_EXPRESSION_POOL = ['happy', 'celebrate', 'encourage'];
+
 /**
- * Interactive Genshin Chibi Mascot powered by Framer Motion.
- * States:
- * - 'idle': gentle breathing bob
- * - 'happy': joyful jump + sparkle stars + personality quote
- * - 'combo': energetic bounce + accentColor aura + combo cheer
- * - 'encourage': gentle empathetic tilt/sway + friendly reassurance
- * - 'celebrate': triumphant spring bounce + soft glow ring
- * Tap/Click: bounces joyfully and pops a random Japanese-flavored cheer bubble!
+ * Interactive Genshin Chibi Mascot powered by Framer Motion with 4 expression sprites:
+ * - 'idle': default pose, gentle breathing bob
+ * - 'happy': joyful pose + bounce + sparkle stars
+ * - 'encourage': empathetic pout/sweatdrop pose + gentle tilt/sway
+ * - 'combo' / 'celebrate': triumphant pose + energetic bounce + accentColor aura
+ *
+ * Preloads all 4 sprites of the mascot for instant flicker-free switching.
+ * When `hideFloatingBubble={true}` (inside Lesson / Kana Feedback Banners),
+ * zero `position: absolute` speech bubble is rendered.
  */
 export default function ChibiMascot({
   mascotId,
@@ -33,18 +41,22 @@ export default function ChibiMascot({
 
   const [tapBounce, setTapBounce] = useState(0);
   const [tapQuote, setTapQuote] = useState('');
+  const [tempTapState, setTempTapState] = useState(null); // 'happy' | 'encourage' | 'celebrate' | null
   const [stateQuote, setStateQuote] = useState('');
   const [dismissedStateQuote, setDismissedStateQuote] = useState(false);
   const [resolvedAlign, setResolvedAlign] = useState(bubbleAlign);
   const wrapperRef = useRef(null);
   const hideTimerRef = useRef(null);
 
-  // Sync resolved alignment when prop changes
+  // Silently preload all 4 expression sprites for instant switching
+  useEffect(() => {
+    preloadMascotImages(mascot);
+  }, [mascot]);
+
   useEffect(() => {
     setResolvedAlign(bubbleAlign);
   }, [bubbleAlign]);
 
-  // Update contextual quote whenever state / quoteKey / character changes
   useEffect(() => {
     setDismissedStateQuote(false);
     if (showBubble && !hideFloatingBubble && state !== 'idle') {
@@ -55,12 +67,20 @@ export default function ChibiMascot({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, showBubble, hideFloatingBubble, quoteKey, mascot.id]);
 
-  // Cleanup tap bubble timer
+  // Clear temporary tap reaction whenever the mascot switches
+  useEffect(() => {
+    setTempTapState(null);
+    setTapQuote('');
+  }, [mascot.id]);
+
   useEffect(() => {
     return () => {
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     };
   }, []);
+
+  const effectiveState = !hideFloatingBubble && tempTapState ? tempTapState : state;
+  const spriteSrc = getMascotImage(mascot, effectiveState);
 
   const activeBubbleText = hideFloatingBubble
     ? ''
@@ -87,22 +107,38 @@ export default function ChibiMascot({
     e.stopPropagation();
     sfx.click();
     setTapBounce((n) => n + 1);
-    const nextQuote = pickMascotQuote(mascot, 'tap', tapQuote);
+
     if (hideFloatingBubble) {
+      const nextQuote = pickMascotQuote(mascot, 'tap', tapQuote);
+      setTapQuote(nextQuote);
       onTapQuote?.(nextQuote);
       return;
     }
+
+    // Cycle to a different random expression sprite for 2.5s on home/path taps
+    const choices = TAP_EXPRESSION_POOL.filter((s) => s !== tempTapState);
+    const chosenState = choices[Math.floor(Math.random() * choices.length)];
+    const nextQuote = pickMascotQuote(
+      mascot,
+      chosenState === 'happy' ? 'tap' : chosenState,
+      tapQuote
+    );
+
+    setTempTapState(chosenState);
     setTapQuote(nextQuote);
     onTapQuote?.(nextQuote);
+
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     hideTimerRef.current = setTimeout(() => {
+      setTempTapState(null);
       setTapQuote('');
-    }, 3000);
+    }, 2500);
   };
 
   const handleDismissBubble = (e) => {
     e.stopPropagation();
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    setTempTapState(null);
     setTapQuote('');
     setDismissedStateQuote(true);
   };
@@ -111,46 +147,45 @@ export default function ChibiMascot({
     if (reduced) {
       return { animate: { y: 0, rotate: 0, scale: 1 } };
     }
-    if (state === 'happy') {
+    if (effectiveState === 'happy') {
       return {
         animate: {
-          y: [0, -14, 0, -6, 0],
-          scale: [1, 1.08, 0.98, 1.04, 1],
-          rotate: [0, -4, 4, 0]
+          y: [0, -12, 0, -5, 0],
+          scale: [1, 1.07, 0.99, 1.03, 1],
+          rotate: [0, -3, 3, 0]
         },
-        transition: { duration: 0.65, ease: 'easeOut' }
+        transition: { duration: 0.62, ease: 'easeOut' }
       };
     }
-    if (state === 'combo') {
+    if (effectiveState === 'combo') {
       return {
         animate: {
-          y: [0, -18, 0, -10, 0],
-          scale: [1, 1.12, 0.98, 1.07, 1],
-          rotate: [0, -6, 6, -3, 0]
+          y: [0, -16, 0, -8, 0],
+          scale: [1, 1.11, 0.98, 1.06, 1],
+          rotate: [0, -5, 5, -2, 0]
         },
         transition: { duration: 0.72, ease: 'easeOut' }
       };
     }
-    if (state === 'encourage') {
+    if (effectiveState === 'encourage') {
       return {
         animate: {
-          rotate: [0, -6, 5, -4, 0],
-          x: [0, -3, 3, -2, 0]
+          rotate: [0, -5, 4, -3, 0],
+          x: [0, -2, 2, -1, 0]
         },
         transition: { duration: 0.55, ease: 'easeInOut' }
       };
     }
-    if (state === 'celebrate') {
+    if (effectiveState === 'celebrate') {
       return {
         animate: {
-          y: [0, -12, 0],
-          scale: [1, 1.06, 1],
+          y: [0, -11, 0],
+          scale: [1, 1.05, 1],
           rotate: [0, -3, 3, 0]
         },
         transition: { duration: 1.5, repeat: Infinity, ease: 'easeInOut' }
       };
     }
-    // 'idle' gentle breathing bob
     return {
       animate: {
         y: [0, -4, 0],
@@ -174,8 +209,12 @@ export default function ChibiMascot({
       ? 'right-6'
       : 'left-1/2 -translate-x-1/2';
 
-  const showAura = state === 'combo' || state === 'celebrate';
-  const showSparkles = state === 'happy' || state === 'combo' || state === 'celebrate' || Boolean(tapQuote);
+  const showAura = effectiveState === 'combo' || effectiveState === 'celebrate';
+  const showSparkles =
+    effectiveState === 'happy' ||
+    effectiveState === 'combo' ||
+    effectiveState === 'celebrate' ||
+    Boolean(tapQuote);
 
   return (
     <div
@@ -232,11 +271,11 @@ export default function ChibiMascot({
         />
       )}
 
-      {/* Sparkles for happy / combo / celebrate / tap */}
+      {/* Sparkles */}
       <AnimatePresence>
         {showSparkles && !reduced && (
           <motion.span
-            key={`sp-${state}-${tapBounce}`}
+            key={`sp-${effectiveState}-${tapBounce}`}
             initial={{ opacity: 0, scale: 0.4, y: 8 }}
             animate={{ opacity: [0, 1, 0.9], scale: [0.5, 1.15, 0.95], y: -6 }}
             exit={{ opacity: 0 }}
@@ -249,16 +288,16 @@ export default function ChibiMascot({
         )}
       </AnimatePresence>
 
-      {/* Interactive Chibi Image */}
+      {/* Interactive Chibi Sprite with smooth crossfade/bounce */}
       <motion.div
         key={`hop-${tapBounce}`}
         initial={tapBounce > 0 && !reduced ? { y: 0, scale: 1 } : false}
         animate={
           tapBounce > 0 && !reduced
-            ? { y: [0, -14, 0], scale: [1, 1.12, 0.96, 1] }
+            ? { y: [0, -14, 0], scale: [1, 1.1, 0.97, 1] }
             : undefined
         }
-        transition={{ duration: 0.4, ease: 'easeOut' }}
+        transition={{ duration: 0.38, ease: 'easeOut' }}
         onClick={interactive ? handleTap : undefined}
         onKeyDown={
           interactive
@@ -272,19 +311,29 @@ export default function ChibiMascot({
         }
         role={interactive ? 'button' : undefined}
         tabIndex={interactive ? 0 : undefined}
-        aria-label={interactive ? `Chạm vào ${mascot.name} để nhận lời cổ vũ` : mascot.name}
+        aria-label={interactive ? `Chạm vào ${mascot.name} để đổi biểu cảm` : mascot.name}
         title={interactive ? `Bấm vào ${mascot.name} nhé!` : mascot.name}
         className={`w-full h-full flex items-end justify-center ${
           interactive ? 'cursor-pointer focus:outline-none' : 'pointer-events-none'
         }`}
       >
-        <motion.div className="w-full h-full flex items-end justify-center" {...getMotionProps()}>
-          <img
-            src={mascot.image}
-            alt={mascot.name}
-            draggable={false}
-            className="w-full h-full object-contain select-none pointer-events-none drop-shadow-[0_6px_10px_rgba(92,64,51,0.18)]"
-          />
+        <motion.div
+          className="w-full h-full flex items-end justify-center"
+          {...getMotionProps()}
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.img
+              key={spriteSrc}
+              src={spriteSrc}
+              alt={mascot.name}
+              draggable={false}
+              initial={reduced ? false : { opacity: 0.35, scale: 0.93 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={reduced ? undefined : { opacity: 0.35, scale: 0.95 }}
+              transition={{ duration: 0.16, ease: 'easeOut' }}
+              className="w-full h-full object-contain select-none pointer-events-none drop-shadow-[0_6px_10px_rgba(92,64,51,0.18)]"
+            />
+          </AnimatePresence>
         </motion.div>
       </motion.div>
     </div>
